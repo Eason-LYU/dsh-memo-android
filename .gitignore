@@ -1,0 +1,26 @@
+# 密钥与构建产物
+token.txt
+keystore.jks
+*.jks
+*.keystore
+android/keystore.properties
+android/local.properties
+android/build.log
+
+# 构建目录
+android/.gradle/
+android/build/
+android/app/build/
+android/dist/
+android/.icon-tmp/
+
+# 运行期生成
+tools/config.json
+tools/.memo-state.json
+tools/durable-cache.md
+pack-out/
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+*.log

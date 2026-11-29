@@ -1,0 +1,2249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />
+<meta name="theme-color" content="#ffffff" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="阿蓝" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="apple-touch-icon" href="./icon.svg" />
+<link rel="stylesheet" href="./vendor/katex.min.css" />
+<script defer src="./vendor/marked.min.js"></script>
+<script defer src="./vendor/purify.min.js"></script>
+<script defer src="./vendor/katex.min.js"></script>
+<script defer src="./vendor/auto-render.min.js"></script>
+<title>阿蓝</title>
+<style>
+  :root{
+    --bg:#ffffff; --panel:#ffffff; --line:#e5e7eb; --line-2:#f3f4f6;
+    --text:#111827; --dim:#6b7280; --dim-2:#9ca3af;
+    --accent:#111827; --accent-ink:#ffffff;
+    --bubble-ai:#f4f5f7; --bubble-user:#111827;
+    --ok:#12a150; --warn:#b45309; --err:#dc2626;
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  html[data-theme="dark"]{
+    --bg:#0f1115; --panel:#151821; --line:#262b36; --line-2:#1d222c;
+    --text:#f3f4f6; --dim:#9aa1ae; --dim-2:#6b7280;
+    --accent:#f3f4f6; --accent-ink:#0f1115;
+    --bubble-ai:#1c212b; --bubble-user:#f3f4f6;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{height:100%}
+  html,body{height:100%}
+  body{position:fixed;left:0;right:0;top:0;bottom:0;margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;
+    display:flex;flex-direction:column;overscroll-behavior:none;overflow:hidden;max-width:100vw}
+  header{
+    position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;
+    padding:calc(env(safe-area-inset-top,0px) + 9px) 12px 9px;
+    background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--dim-2);flex:0 0 auto}
+  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+  .hbar{flex:1;min-width:0}
+  .title{font-weight:600;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .iconbtn{border:1px solid var(--line);background:var(--panel);color:var(--text);
+    border-radius:10px;padding:0 10px;font-size:13px;height:34px;line-height:32px;white-space:nowrap}
+  .iconbtn:active{transform:scale(.97)}
+  main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 12px calc(14px + var(--kb,0px));-webkit-overflow-scrolling:touch}
+  .row-msg{display:flex;gap:8px;margin:0 0 16px;align-items:flex-start}
+  .row-msg.user{flex-direction:row-reverse}
+  .avatar{width:28px;height:28px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;
+    justify-content:center;font-size:15px;background:var(--bubble-ai);color:var(--dim)}
+  .row-msg.user .avatar{background:#eef1f5;color:#374151}
+  html[data-theme="dark"] .row-msg.user .avatar{background:#2a3040;color:#d1d5db}
+  .col{max-width:82%;min-width:0;overflow-wrap:anywhere}
+  .bubble{padding:10px 13px;border-radius:16px;white-space:pre-wrap;word-break:break-word;
+    max-width:100%;overflow-wrap:anywhere;
+    background:var(--bubble-ai);color:var(--text);border-bottom-left-radius:5px}
+  .row-msg.user .bubble{background:var(--bubble-user);color:var(--accent-ink);border-bottom-left-radius:16px;border-bottom-right-radius:5px}
+  .bubble.rendered{white-space:normal}
+  .bubble p{margin:0 0 6px}
+  .bubble:empty::after{content:'…';color:var(--dim)}
+  .bubble p:last-child{margin-bottom:0}
+  .bubble h1,.bubble h2,.bubble h3{font-size:15px;margin:8px 0 4px;line-height:1.4}
+  .bubble ul,.bubble ol{margin:0 0 6px;padding-left:18px}
+  .bubble li{margin:0 0 2px}
+  .bubble code{background:rgba(127,127,127,.16);padding:1px 4px;border-radius:4px;font-size:13.5px}
+  .bubble pre{background:rgba(127,127,127,.13);padding:9px;border-radius:8px;overflow:auto;font-size:13px;max-width:100%}
+  .bubble pre code{background:none;padding:0}
+  .bubble blockquote{margin:6px 0;padding-left:10px;border-left:3px solid var(--line);color:var(--dim)}
+  .bubble table{border-collapse:collapse;margin:6px 0;font-size:13.5px;display:block;max-width:100%;overflow-x:auto}
+  .bubble th,.bubble td{border:1px solid var(--line);padding:4px 7px}
+  .bubble a{color:#2563eb;text-decoration:none;word-break:break-all}
+  .bubble img{max-width:100%;border-radius:8px}
+  .sticker{width:150px;height:150px;object-fit:contain;margin-top:8px;border-radius:12px;display:block;background:transparent}
+  .srcs{display:flex;flex-direction:column;gap:6px;margin:10px 0 2px;width:100%}
+  .srcs .hd{font:inherit;font-size:11px;letter-spacing:.02em;color:var(--muted);margin:0 0 2px 2px;
+    background:none;border:0;padding:2px 0;text-align:left;cursor:pointer}
+  .srcs .srcList{display:none;flex-direction:column;gap:6px}
+  .srcs .src{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);
+    border-radius:12px;background:var(--bg);text-decoration:none;color:inherit;overflow:hidden}
+  .srcs .src:active{background:var(--hover,#f5f6f8)}
+  .srcs .i{flex:0 0 auto;width:19px;height:19px;border-radius:6px;background:#eef2f7;color:#64748b;
+    font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  html[data-theme="dark"] .srcs .i{background:#2a3040;color:#a8b3c4}
+  .srcs .sw{min-width:0;flex:1}
+  .srcs .t{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;color:var(--text)}
+  .srcs .h{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #jumpBar{position:fixed;left:0;right:0;z-index:19;display:none;
+    background:color-mix(in srgb,var(--bg) 96%,transparent);border-bottom:1px solid var(--line);
+    font-size:13px;color:var(--muted)}
+  #jumpBar button{flex:1;background:none;border:0;padding:8px 6px;font:inherit;color:inherit}
+  #toBottom{position:fixed;right:12px;z-index:25;width:40px;height:40px;border-radius:50%;
+    border:1px solid var(--line);background:var(--bg);color:var(--text);display:none;
+    align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 16px #0002;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 96px + var(--kb,0px))}
+  #toBottom.show{display:flex}
+  .katex{font-size:1.02em}
+  .katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0;max-width:100%}
+  .meta{display:flex;gap:8px;align-items:center;margin-top:5px;font-size:11px;color:var(--dim-2);flex-wrap:wrap}
+  .row-msg.user .meta{justify-content:flex-end}
+  .chip{border:1px solid var(--line);border-radius:7px;padding:2px 7px;background:transparent;color:var(--dim);font-size:11px}
+  .reason{margin:0 0 8px;border:1px solid var(--line);border-radius:12px;background:transparent;
+    font-size:13px;color:var(--dim);overflow:hidden}
+  .reason summary{padding:8px 11px;cursor:pointer;list-style:none;font-size:12.5px}
+  .reason summary::-webkit-details-marker{display:none}
+  .reason div{padding:0 11px 10px;white-space:pre-wrap;line-height:1.6;max-height:170px;overflow:auto}
+  .srcs{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+  .srcs a{font-size:12.5px;color:#2563eb;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hint{color:var(--dim);font-size:13.5px;text-align:center;margin:32px 16px;line-height:1.75}
+  .hint b{color:var(--text)}
+  footer{position:sticky;bottom:0;z-index:20;padding:4px 10px calc(max(2px, var(--safe-b) - 26px));
+    background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);transform:translateY(calc(var(--kb,0px) * -1));
+    transition:transform .16s ease-out}
+  .tools{display:flex;gap:6px;align-items:center;margin-bottom:8px;overflow-x:auto;padding-bottom:2px}
+  .tool{border:1px solid var(--line);background:var(--panel);color:var(--dim);
+    border-radius:9px;padding:0 9px;font-size:12.5px;white-space:nowrap;height:30px;line-height:28px}
+  .tool.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .tool.auto{border-style:dashed}
+  .composer{display:flex;gap:8px;align-items:flex-end}
+.micbtn{width:34px;height:46px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;
+  border:none;background:transparent;color:#98a0ae;padding:0;border-radius:10px}
+.micbtn.on{color:#fff;background:var(--accent);border-radius:10px;width:34px}
+  textarea{flex:1;resize:none;max-height:140px;min-height:44px;padding:11px 13px;border-radius:13px;
+    border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;outline:none}
+  textarea:focus{border-color:#c7ccd4}
+  .send{width:46px;height:46px;border-radius:13px;border:none;background:var(--accent);color:var(--accent-ink);
+    font-weight:700;font-size:17px;flex:0 0 auto}
+  .send:disabled{opacity:.4}
+  .attach-rail{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .thumb{position:relative;width:56px;height:56px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .thumb span{position:absolute;top:2px;right:4px;background:#0008;color:#fff;border-radius:50%;width:16px;height:16px;font-size:11px;line-height:16px;text-align:center}
+  .filechip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:12px;color:var(--dim)}
+  .sheet{position:fixed;inset:0;z-index:50;display:none;background:#00000030}
+  .sheet.open{display:flex;align-items:flex-end}
+  .sheetbox{width:100%;max-height:88vh;overflow-y:auto;background:var(--bg);
+    border-radius:18px 18px 0 0;border-top:1px solid var(--line);padding:14px 14px calc(20px + var(--safe-b))}
+  .sheetbox h3{margin:2px 0 12px;font-size:15px}
+  .row{display:flex;gap:8px;align-items:center;margin:0 0 10px}
+  .row label{width:88px;color:var(--dim);font-size:13px;flex:0 0 auto}
+  input,select{flex:1;min-width:0;padding:0 10px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--text);font:inherit;font-size:14px;outline:none;height:38px}
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+  .tab{padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:12.5px;white-space:nowrap}
+  .tab.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+  pre{white-space:pre-wrap;word-break:break-word;background:var(--bubble-ai);border-radius:11px;padding:10px;
+    font-size:12.5px;line-height:1.6;max-height:44vh;overflow:auto;color:var(--text)}
+  .btn{width:100%;padding:11px;border-radius:11px;border:none;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;margin-top:8px}
+  .btn.ghost{background:transparent;color:var(--dim);border:1px solid var(--line);font-weight:500}
+  .note{color:var(--dim);font-size:12px;line-height:1.6;margin:8px 0 0}
+  .toast{position:fixed;left:50%;bottom:calc(86px + var(--safe-b));transform:translateX(-50%);
+    background:var(--text);color:var(--bg);padding:9px 14px;border-radius:11px;font-size:13px;z-index:80;
+    opacity:0;transition:.2s;pointer-events:none;max-width:88vw}
+  .toast.show{opacity:.95}
+  /* 抽屉 */
+  .drawer{position:fixed;inset:0;z-index:60;display:none}
+  .drawer.open{display:block}
+  .drawer .mask{position:absolute;inset:0;background:#00000040}
+  .drawer .panel{position:absolute;left:0;top:0;bottom:0;width:82%;max-width:340px;background:var(--bg);
+    border-right:1px solid var(--line);display:flex;flex-direction:column;
+    padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(12px + var(--safe-b))}
+  .drawer h4{margin:0 0 10px;font-size:14px;color:var(--dim);font-weight:600}
+  .chatlist{flex:1;overflow-y:auto}
+  .chatitem{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;border:1px solid transparent}
+  .chatitem:active{background:var(--line-2)}
+  .chatitem.on{border-color:var(--line);background:var(--line-2)}
+  .chatitem .t{flex:1;min-width:0}
+  .chatitem .name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chatitem .when{font-size:11px;color:var(--dim-2)}
+  .chatitem .del{border:none;background:transparent;color:var(--dim-2);font-size:15px;padding:4px 6px}
+</style>
+</head>
+<body>
+<header>
+  <button class="iconbtn" id="btnMenu">☰</button>
+  <div class="hbar">
+    <div class="title" id="chatTitle">新对话</div>
+    <div class="sub"><span class="dot" id="statusDot"></span> <span id="statusText">未同步</span> · <span id="verShort">v1.20</span></div>
+  </div>
+  <button class="iconbtn" id="btnNew">＋</button>
+  <button class="iconbtn" id="btnMemo">记忆</button>
+  <button class="iconbtn" id="btnSet">设置</button>
+</header>
+<div id="jumpBar"><button id="jumpTop">↑ 跳到顶部</button><button id="jumpPrev">↑ 定位到上一条消息</button></div>
+<button id="toBottom" aria-label="回到最新">↓</button>
+<main id="feed">
+  <div class="hint" id="hint">
+    <b>白色版 · 自动挡</b><br />
+    联网与思考默认「自动」：需要查的才查，需要想的才想。<br />
+    首次使用先去设置填 API Key 与 GitHub。
+  </div>
+</main>
+
+<footer>
+  <div class="attach-rail" id="rail" style="display:none"></div>
+  <div class="tools">
+    <button class="tool" id="btnImg">图片</button>
+    <button class="tool" id="btnFile">文件</button>
+    <button class="tool auto" id="btnWeb">联网·自动</button>
+    <button class="tool auto" id="btnThink">思考·自动</button>
+    <button class="tool" id="btnModel">flash</button>
+  </div>
+  <div class="composer">
+    <button class="micbtn" id="btnMic" title="语音输入" aria-label="语音输入">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <rect x="9" y="2.5" width="6" height="11" rx="3"></rect>
+        <path d="M5 11a7 7 0 0 0 14 0"></path>
+        <path d="M12 18.5v2.5"></path>
+      </svg>
+    </button>
+    <textarea id="input" rows="1" placeholder="说点什么…（Enter 发送）"></textarea>
+    <button class="send" id="send">↑</button>
+  </div>
+</footer>
+
+<input type="file" id="fileImg" accept="image/*" multiple hidden />
+<input type="file" id="fileDoc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.json,application/pdf,text/plain" multiple hidden />
+
+<!-- 会话抽屉 -->
+<div class="drawer" id="drawer">
+  <div class="mask" id="drawerMask"></div>
+  <div class="panel">
+    <h4>对话</h4>
+    <div class="chatlist" id="chatlist"></div>
+    <button class="btn" id="drawerNew">＋ 新对话</button>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="sheet" id="sheetSet">
+  <div class="sheetbox">
+    <h3>设置</h3>
+    <div class="row"><label>API Key</label><input id="cfgKey" type="password" placeholder="sk-…" autocomplete="off" /></div>
+    <div class="row"><label>怎么称呼你</label><input id="cfgName" placeholder="留空就称「你」" /></div>
+    <div class="row"><label>模型</label>
+      <select id="cfgModel"><option value="deepseek-flash">deepseek-flash</option><option value="deepseek-v4-pro">deepseek-v4-pro</option></select>
+    </div>
+    <div class="row"><label>联网</label>
+      <select id="cfgWeb"><option value="auto">自动（模型自己决定查不查）</option><option value="on">总是先查</option><option value="off">关闭联网</option></select>
+    </div>
+    <div class="row"><label>思考</label>
+      <select id="cfgThink"><option value="auto">自动（服务端默认）</option><option value="on">总是思考</option><option value="off">关闭思考</option></select>
+    </div>
+    <div class="row"><label>思考强度</label>
+      <select id="cfgEffort"><option value="high">高（默认）</option><option value="max">最大</option><option value="low">低</option></select>
+    </div>
+    <div class="row"><label>自动回游</label>
+      <select id="cfgAutoNote"><option value="on">开（每轮自动写一行笔记）</option><option value="off">关（只手动点）</option></select>
+    </div>
+    <div class="row"><label>外观</label>
+      <select id="cfgTheme"><option value="light">白色</option><option value="dark">深色</option></select>
+    </div>
+    <div class="row"><label>API 地址</label><input id="cfgBase" placeholder="https://api.deepseek.com" /></div>
+    <div class="row"><label>数据仓</label><input id="cfgRepo" placeholder="Eason-LYU/dsh-memo-data" /></div>
+    <div class="row"><label>分支</label><input id="cfgBranch" placeholder="main" /></div>
+    <div class="row"><label>PAT</label><input id="cfgPat" type="password" placeholder="github_pat_…" autocomplete="off" /></div>
+    <div class="row"><label>包目录</label><input id="cfgPrefix" placeholder="pack" /></div>
+    <div class="row"><label>语音引擎</label><select id="cfgAsr"><option value="ds">DeepSeek ASR（推荐，录音上传转写）</option><option value="sys">系统听写（免费，主屏幕模式常失败）</option><option value="sf">SiliconFlow SenseVoice（需额外 Key）</option></select></div>
+    <div class="row"><label>SF Key</label><input id="cfgSfKey" type="password" placeholder="sk-…（硅基流动，可选）" autocomplete="off" /></div>
+    <p class="note">Key 与 PAT 只存在这台手机的浏览器里。PAT 只需数据仓的 Contents 读写权限。</p>
+    <p class="note" id="verLine"></p>
+    <button class="btn" id="saveCfg">保存并同步</button>
+    <button class="btn ghost" id="forceBtn">强制更新（清缓存重载）</button>
+    <button class="btn ghost" id="sliceBtn">长图切块：关</button>
+    <button class="btn ghost" id="asrFixBtn">语音纠错：开</button>
+    <button class="btn ghost" id="exportCfg">复制配置（换设备/换入口用）</button>
+    <button class="btn ghost" id="importCfg">粘贴配置</button>
+    <button class="btn ghost" id="diagBtn">诊断</button>
+    <button class="btn ghost" id="logBtn">查看日志</button>
+    <pre id="diagOut" style="display:none;margin-top:10px"></pre>
+    <button class="btn ghost" id="closeSet">关闭</button>
+  </div>
+</div>
+
+<!-- 日志 -->
+<div class="sheet" id="sheetLog">
+  <div class="sheetbox">
+    <h3>诊断日志</h3>
+    <pre id="logOut" style="max-height:52vh;overflow:auto;white-space:pre-wrap;word-break:break-all;font:11px/1.45 ui-monospace,monospace;background:#f7f8fa;border-radius:10px;padding:8px;margin:8px 0"></pre>
+    <button class="btn" id="logPush">上传给阿蓝</button>
+    <button class="btn ghost" id="logCopy">复制全部</button>
+    <button class="btn ghost" id="logClear">清空</button>
+    <button class="btn ghost" id="closeLog">关闭</button>
+  </div>
+</div>
+
+<!-- 记忆 -->
+<div class="sheet" id="sheetMemo">
+  <div class="sheetbox">
+    <h3>记忆包</h3>
+    <div class="tabs" id="memoTabs"></div>
+    <pre id="memoBody">（还没拉取）</pre>
+    <button class="btn" id="btnMemoPull">重新拉取</button>
+    <button class="btn ghost" id="btnDurable">长期记忆（可编辑）</button>
+    <button class="btn ghost" id="closeMemo">关闭</button>
+  </div>
+</div>
+
+<!-- 长期记忆编辑 -->
+<div class="sheet" id="sheetDurable">
+  <div class="sheetbox">
+    <h3>长期记忆 durable.md</h3>
+    <p class="note">这些是手机上记下的“长期事实”，会同步给电脑端。可直接改、删行。</p>
+    <textarea id="durableText" rows="14" style="width:100%;box-sizing:border-box;font:13px/1.5 ui-monospace,monospace;border:1px solid #e3e6ec;border-radius:10px;padding:10px"></textarea>
+    <button class="btn" id="durableSave">保存到数据仓</button>
+    <button class="btn ghost" id="closeDurable">关闭</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const APP_VER = '2.2 · 2026-11-30 00:40';
+const APP_SHORT = 'v' + APP_VER.split(' ')[0];
+// 固定 key：以后加版本不再清空配置。旧的 v1/v2/v3 key 会自动迁移一次。
+const LS = 'alan.cfg.v1';
+(function migrate(){
+  if (localStorage.getItem(LS)) return;
+  for (const old of ['dsh-memo-v3','dsh-memo-v2','dsh-memo-v1']){
+    const raw = localStorage.getItem(old);
+    if (!raw) continue;
+    try{
+      const j = JSON.parse(raw);
+      // 旧版本没有 web/think 字段时补默认值
+      j.web = j.web || 'auto'; j.think = j.think || 'auto'; j.effort = j.effort || 'high';
+      localStorage.setItem(LS, JSON.stringify(j));
+      return;
+    }catch{}
+  }
+})();
+const cfg = Object.assign({
+  key:'', model:'deepseek-flash', theme:'light', userName:'',
+  base:'https://api.deepseek.com',
+  repo:'', branch:'main', pat:'', prefix:'pack',
+  web:'auto', think:'auto', effort:'high', autonote:'on', slice:'off', asrFix:'on', asrEngine:'ds', sfKey:'',
+}, JSON.parse(localStorage.getItem(LS) || '{}'));
+
+const $ = (id) => document.getElementById(id);
+const feed = $('feed');
+
+// iOS 键盘：只上抬「键盘真正遮住的高度」。
+// iOS 可能已经把布局视口（dvh）压小了；若再用 innerHeight 算会重复扣减，底栏就飞到半空。
+// 因此基准取 documentElement.clientHeight（随 dvh 变），它与可视视口之差才是需要补的偏移。
+function syncKeyboard(){
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const layoutH = document.documentElement.clientHeight || window.innerHeight;
+  let kb = Math.round(layoutH - vv.height - vv.offsetTop);
+  if (!isFinite(kb) || kb < 0) kb = 0;
+  if (kb > layoutH * 0.6) kb = 0;
+  document.documentElement.style.setProperty('--kb', kb + 'px');
+  if (window.scrollY) window.scrollTo(0, 0);
+  if (kb > 0) feed.scrollTop = feed.scrollHeight;
+}
+let vpRaf = null;
+function onViewportChange(){
+  if (vpRaf) return;
+  vpRaf = requestAnimationFrame(() => {
+    vpRaf = null;
+    syncKeyboard();
+  });
+}
+syncKeyboard();
+if (window.visualViewport){
+  window.visualViewport.addEventListener('resize', onViewportChange);
+  window.visualViewport.addEventListener('scroll', onViewportChange);
+}
+window.addEventListener('orientationchange', onViewportChange);
+
+// 聚焦/失焦后的一段时间内重复校正（iOS 键盘动画期间 vv 事件可能延迟或不触发）
+let vpWatch = null;
+function watchViewport(ms = 1500){
+  if (vpWatch) clearInterval(vpWatch);
+  const t0 = Date.now();
+  vpWatch = setInterval(() => {
+    syncKeyboard();
+    if (Date.now() - t0 > ms){ clearInterval(vpWatch); vpWatch = null; }
+  }, 100);
+}
+let pack = { files:{}, at:null };
+let packStatus = '已同步';
+let chats = loadChats();
+let curId = null;
+let draft = [];              // 当前会话消息（含 reasoning/sources）
+let attachments = [];
+let busy = false;
+let memoCur = 'recent.md';
+
+document.documentElement.dataset.theme = cfg.theme || 'light';
+
+function saveCfg(){ localStorage.setItem(LS, JSON.stringify(cfg)); }
+function toast(msg, ms=2400){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), ms);
+}
+function setStatus(kind, text){ $('statusDot').className = 'dot ' + (kind||''); $('statusText').textContent = text; }
+
+/* ---------- 诊断日志（本地环形缓冲，可在设置里查看/复制） ---------- */
+const LOG_KEY = 'alan.log.v1';
+let LOGS = [];
+try{ LOGS = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); }catch{ LOGS = []; }
+function alog(tag, msg){
+  const t = new Date().toTimeString().slice(0, 8);
+  let body = msg;
+  if (msg && typeof msg === 'object'){ try{ body = JSON.stringify(msg); }catch{ body = String(msg); } }
+  LOGS.push(`${t} [${tag}] ${String(body).slice(0, 400)}`);
+  if (LOGS.length > 400) LOGS = LOGS.slice(-400);
+  try{ localStorage.setItem(LOG_KEY, JSON.stringify(LOGS)); }catch{}
+  if (/(\.err|err\.)/.test(tag)) scheduleLogUpload();
+}
+function logText(){ return LOGS.join('\n'); }
+// 把日志推到数据仓库，电脑端直接读（iOS 上不好导文件）
+async function uploadLogs(){
+  if (!cfg.repo || !cfg.pat) throw new Error('没配置 GitHub');
+  const d = new Date();
+  const stamp = d.toISOString().replace(/[:.]/g, '-').slice(0, 16);
+  const path = `${cfg.prefix}/phone/logs/${stamp}.md`;
+  const head = `# 小蓝日志 ${d.toISOString()}\n\n- 版本: ${APP_VER}\n- 在线: ${navigator.onLine}\n- UA: ${navigator.userAgent}\n\n\`\`\`\n${logText()}\n\`\`\`\n`;
+  await gh('PUT', path, { message: `log: ${stamp}`, content: b64encode(head), branch: cfg.branch });
+  return path;
+}
+let logPushTimer = null;
+function scheduleLogUpload(){
+  if (logPushTimer) return;
+  const last = Number(localStorage.getItem('alan.log.lastPush') || 0);
+  if (Date.now() - last < 5 * 60 * 1000) return;
+  logPushTimer = setTimeout(() => {
+    logPushTimer = null;
+    localStorage.setItem('alan.log.lastPush', String(Date.now()));
+    uploadLogs().then((p) => alog('log.uploaded', p)).catch((e) => alog('log.upload.err', e.message));
+  }, 8000);
+}
+
+/* ---------- 会话存储 ---------- */
+function loadChats(){
+  try{
+    const j = JSON.parse(localStorage.getItem('alan.chats') || '[]');
+    return Array.isArray(j) ? j : [];
+  }catch{ return []; }
+}
+function saveChats(){
+  try{
+    // 只留最近 40 个会话，每个最多 80 条
+    const cut = chats.slice(0, 40).map((c) => ({ ...c, msgs: (c.msgs || []).slice(-80) }));
+    localStorage.setItem('alan.chats', JSON.stringify(cut));
+  }catch(e){ alog('store.err', e.message); toast('本地存储满了，删几个旧对话'); }
+}
+function newChat(){
+  const c = { id: 'c' + Date.now(), title: '新对话', at: Date.now(), msgs: [] };
+  chats.unshift(c); saveChats();
+  openChat(c.id);
+  renderChatList();
+}
+function openChat(id){
+  curId = id;
+  cfg.lastChatId = id; saveCfg();
+  const c = chats.find((x) => x.id === id);
+  draft = c ? c.msgs.slice() : [];
+  feed.innerHTML = '';
+  $('chatTitle').textContent = c?.title || '新对话';
+  if (!draft.length) feed.appendChild(hintNode());
+  for (const m of draft) addMessage(m);
+  $('drawer').classList.remove('open');
+  feed.scrollTop = feed.scrollHeight;
+}
+function persistCurrent(){
+  const c = chats.find((x) => x.id === curId);
+  if (!c) return;
+  // 存盘前剥掉附件本体（dataURL 太大，会把 localStorage 撑爆导致整条消息存不进去）
+  c.msgs = draft.map((m) => {
+    if (!m.atts || !m.atts.length) return m;
+    const { atts, ...rest } = m;
+    return { ...rest, attsMeta: atts.map((a) => ({ kind: a.kind, name: a.name, pages: a.pages })) };
+  });
+  if (c.title === '新对话'){
+    const first = draft.find((m) => m.role === 'user');
+    if (first) c.title = String(first.content).replace(/\s+/g,' ').slice(0, 18) || '新对话';
+    $('chatTitle').textContent = c.title;
+  }
+  c.at = Date.now();
+  saveChats(); renderChatList();
+}
+function renderChatList(){
+  const box = $('chatlist'); box.innerHTML = '';
+  if (!chats.length){ box.appendChild(el('div','note','还没有对话')); return; }
+  for (const c of chats){
+    const it = el('div', 'chatitem' + (c.id === curId ? ' on' : ''));
+    const t = el('div','t');
+    t.appendChild(el('div','name', c.title || '新对话'));
+    t.appendChild(el('div','when', new Date(c.at).toLocaleString()));
+    it.appendChild(t);
+    const del = el('button','del','🗑');
+    del.onclick = (e)=>{ e.stopPropagation(); removeChat(c.id); };
+    it.appendChild(del);
+    it.onclick = ()=> openChat(c.id);
+    box.appendChild(it);
+  }
+}
+function removeChat(id){
+  chats = chats.filter((x) => x.id !== id);
+  saveChats();
+  if (id === curId){ chats.length ? openChat(chats[0].id) : newChat(); }
+  renderChatList();
+}
+function hintNode(){
+  const h = el('div','hint');
+  h.innerHTML = '<b>说点什么</b><br />联网与思考默认自动；需要强制时点下方按钮。';
+  return h;
+}
+
+/* ---------- base64 ---------- */
+function b64decode(b64){
+  const bin = atob(b64.replace(/\s/g,''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function b64encode(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+/* ---------- GitHub ---------- */
+const ghErrors = [];
+function ghUrl(p, method){
+  return `https://api.github.com/repos/${cfg.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`
+    + (method === 'GET' ? `?ref=${encodeURIComponent(cfg.branch)}` : '');
+}
+async function gh(method, p, body){
+  if (!cfg.repo || !cfg.pat) throw new Error('还没填数据仓/PAT');
+  const res = await fetch(ghUrl(p, method), {
+    method,
+    headers: { 'Authorization': 'Bearer ' + cfg.pat, 'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28', ...(body ? {'Content-Type':'application/json'} : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (res.status === 404) return null;
+  if (!res.ok){ ghErrors.push(`${method} ${p} → ${res.status}`); throw new Error(`GitHub ${res.status} ${p}`); }
+  return res.json();
+}
+async function normalizeRepo(){
+  if (!cfg.repo || cfg.repo.includes('/')) return cfg.repo;
+  const me = await fetch('https://api.github.com/user', { headers: { Authorization: 'Bearer ' + cfg.pat, 'User-Agent': 'dsh-memo' } })
+    .then((r)=>r.ok?r.json():null).catch(()=>null);
+  if (me?.login){ cfg.repo = me.login + '/' + cfg.repo; saveCfg(); }
+  return cfg.repo;
+}
+async function pullPack(){
+  await normalizeRepo();
+  const names = ['persona.md','rules.md','style.md','recent.md','digest.md','durable.md','earlier.md','env.md','skills.md','meta.json'];
+  const files = {}; const status = [];
+  for (const n of names){
+    let r = null;
+    try { r = await gh('GET', `${cfg.prefix}/${n}`) } catch(e){ status.push(`${n}: ${e.message.slice(0,50)}`); continue }
+    if (r && r.content) files[n] = b64decode(r.content); else status.push(`${n}: 404`);
+  }
+  if (!Object.keys(files).length) throw new Error(['没读到记忆包', cfg.repo, cfg.branch, cfg.prefix, ...status.slice(0,2)].join(' / '));
+  pack = { files, at: new Date() };
+  const meta = files['meta.json'] ? JSON.parse(files['meta.json']) : null;
+  const when = meta?.generatedAt ? new Date(meta.generatedAt).toLocaleString() : '未知';
+  packStatus = `记忆 ${(Object.values(files).join('').length/1024).toFixed(0)} KB · ${when}`;
+  alog('pack.ok', { files: Object.keys(files).length, kb: +(Object.values(files).join('').length/1024).toFixed(0) });
+  setStatus('ok', packStatus);
+  renderMemo();
+  updateVerLine();
+}
+async function appendPhoneNote(text){  if (!cfg.repo || !cfg.pat) throw new Error('没配置 GitHub');
+  const d = new Date(); const day = d.toISOString().slice(0,10); const stamp = d.toTimeString().slice(0,5);
+  const path = `${cfg.prefix}/phone/${day}.md`;
+  let cur = '', sha = null;
+  const ex = await gh('GET', path).catch(()=>null);
+  if (ex){ sha = ex.sha; cur = b64decode(ex.content); }
+  const body = { message: `phone: ${day} ${stamp}`, content: b64encode(cur + `\n- ${stamp} ${text.replace(/\s+/g,' ').slice(0,400)}`), branch: cfg.branch };
+  if (sha) body.sha = sha;
+  await gh('PUT', path, body);
+}
+
+// 自动回游：每轮结束后让模型压一行结论，写进当天手机笔记
+async function autoNote(userText, answerText, msg){
+  if (cfg.autonote !== 'on' || msg?.noted) return;
+  if (!cfg.repo || !cfg.pat || !cfg.key) return;
+  const u = String(userText || '').slice(0, 300);
+  const a = String(answerText || '').slice(0, 700);
+  if (a.trim().length < 20) return;
+  let line = '';
+  try{
+    const r = await fetch(cfg.base.replace(/\/$/,'') + '/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + cfg.key },
+      body: JSON.stringify({
+        model: 'deepseek-flash',
+        messages: [
+          { role:'system', content:'把这一轮对话压成一行中文笔记，最多 60 字，只写结论/决定/待办/事实；不要开场白、不要客套、不要写“用户”。没有值得记的就只输出：跳过' },
+          { role:'user', content: '问：' + u + '\n答：' + a },
+        ],
+        max_tokens: 120,
+        temperature: 0.3,
+        thinking: { type: 'disabled' },
+      }),
+    });
+    if (!r.ok) return;
+    const j = await r.json();
+    line = (j.choices?.[0]?.message?.content || '').trim().replace(/\s+/g,' ');
+  }catch{ return; }
+  if (!line || line.includes('跳过')) return;
+  try{
+    await appendPhoneNote('🤖 ' + line.slice(0,120));
+    if (msg) msg.noted = true;
+    toast('已自动记入笔记');
+  }catch{}
+}
+
+/* ---------- 记忆面板 ---------- */
+const MEMO_TABS = [['recent.md','近况'],['persona.md','人格'],['rules.md','规则'],['style.md','风格'],['skills.md','技能']];
+function renderMemo(){
+  const tabs = $('memoTabs'); tabs.innerHTML = '';
+  for (const [f,label] of MEMO_TABS){
+    const b = document.createElement('button');
+    b.className = 'tab' + (f===memoCur?' on':''); b.textContent = label;
+    b.onclick = ()=>{ memoCur = f; renderMemo(); };
+    tabs.appendChild(b);
+  }
+  $('memoBody').textContent = pack.files[memoCur] || '（还没拉取）';
+}
+
+/* ---------- 渲染 ---------- */
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// Markdown + LaTeX 渲染（依赖 CDN 的 marked / DOMPurify / KaTeX，失败时退回纯文本）
+const MD_DELIMS = [
+  { left:'$$', right:'$$', display:true },
+  { left:'\\[', right:'\\]', display:true },
+  { left:'$', right:'$', display:false },
+  { left:'\\(', right:'\\)', display:false },
+];
+// KaTeX 里 % 是注释符，公式中的百分号必须写成 \%。模型常直接写 81.5%，
+// 会把后半截当注释吞掉 → KaTeX 报错并整行标红。渲染前统一补转义。
+function escapeMathPercent(s){
+  // 四种定界符都处理：$$..$$、$..$、\(..\)、\[..\]
+  const re = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+  return String(s || '').replace(re, (m, dd, sd, pd, bd) => {
+    const body = dd != null ? dd : sd != null ? sd : pd != null ? pd : bd;
+    const fixed = body.replace(/(^|[^\\])%/g, '$1\\%');
+    if (dd != null) return '$$' + fixed + '$$';
+    if (sd != null) return '$' + fixed + '$';
+    if (pd != null) return '\\(' + fixed + '\\)';
+    return '\\[' + fixed + '\\]';
+  });
+}
+function renderRich(node, text){
+  node.dataset.raw = text || '';
+  if (!text){ node.textContent = ''; return; }
+  if (!(window.marked && window.DOMPurify)){ node.classList.remove('rendered'); node.textContent = text; return; }
+  try{
+    // ★ 整块公式必须在 markdown 之前摘出来。
+    // marked 开了 breaks:true，会把跨行的 $$ … $$ 拆成「文本($$) + <br> + 文本(公式) + <br> + 文本($$)」，
+    // 后面按单个文本节点匹配就永远匹配不到整块 —— 这就是「行内公式能渲染、$$ 整块不能」的真正原因。
+    // 先换成单行占位符（不会被 <br> 拆），渲染完再换回 KaTeX 输出。
+    const blocks = [];
+    const prepared = escapeMathPercent(text).replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (m, dd, bd) => {
+      blocks.push((dd != null ? dd : bd).trim());
+      return `@@MATHBLOCK${blocks.length - 1}@@`;
+    });
+    const html = window.marked.parse(prepared, { breaks:true, gfm:true });
+    node.innerHTML = window.DOMPurify.sanitize(html, { ADD_ATTR: ['target','rel'] });
+    node.classList.add('rendered');
+    // 占位符 → 真正的公式（displayMode）
+    if (blocks.length && window.katex){
+      const w0 = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const holders = [];
+      while (w0.nextNode()) {
+        if ((w0.currentNode.nodeValue || '').indexOf('@@MATHBLOCK') >= 0) holders.push(w0.currentNode);
+      }
+      for (const tn of holders){
+        const parts = (tn.nodeValue || '').split(/(@@MATHBLOCK\d+@@)/);
+        const frag = document.createDocumentFragment();
+        for (const part of parts){
+          const mm = /^@@MATHBLOCK(\d+)@@$/.exec(part);
+          if (!mm){
+            if (part) frag.appendChild(document.createTextNode(part));
+            continue;
+          }
+          const body = blocks[+mm[1]] || '';
+          const span = document.createElement('span');
+          try{ window.katex.render(body, span, { displayMode: true, throwOnError: false }); }
+          catch{ span.textContent = '$$' + body + '$$'; }
+          frag.appendChild(span);
+        }
+        if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+      }
+    }
+    // 模型有时把 LaTeX 包进反引号（行内代码），会被 KaTeX 的 ignoredTags 跳过而显示源码。
+    // 这里把「看起来像公式」的行内 code 还原成 \( ... \)，让它们也能渲染。
+    node.querySelectorAll('code').forEach((c) => {
+      if (c.closest('pre')) return;
+      const t = (c.textContent || '').trim();
+      if (!/\\[a-zA-Z]{2,}|[_^]\{|\\frac|\\sqrt/.test(t)) return;
+      const span = document.createElement('span');
+      // 代码段里的 LaTeX 没走过 $...$ 那套转义，这里同样补 % → \%
+      span.textContent = '\\(' + t.replace(/(^|[^\\])%/g, '$1\\%') + '\\)';
+      c.replaceWith(span);
+    });
+    // 自己做数学渲染：逐文本节点找四种定界符并直接调用 katex.render，
+    // 这样 % 的转义一定发生在渲染前，不再依赖 renderMathInElement 的内部行为。
+    if (window.katex){
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
+        acceptNode(n){
+          const p = n.parentElement;
+          if (!p) return NodeFilter.FILTER_REJECT;
+          if (p.closest('pre,code,.katex')) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      const texts = [];
+      while (walker.nextNode()) texts.push(walker.currentNode);
+      const re = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+      for (const n of texts){
+        const txt = n.nodeValue || '';
+        if (!txt || (txt.indexOf('$') < 0 && txt.indexOf('\\(') < 0 && txt.indexOf('\\[') < 0)) continue;
+        re.lastIndex = 0;
+        let m, last = 0, hit = false;
+        const frag = document.createDocumentFragment();
+        while ((m = re.exec(txt))){
+          hit = true;
+          if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+          const body = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? '').replace(/(^|[^\\])%/g, '$1\\%');
+          const display = m[1] != null || m[3] != null;
+          const span = document.createElement('span');
+          try{ window.katex.render(body, span, { displayMode: !!display, throwOnError: false }); }
+          catch{ span.textContent = m[0]; }
+          frag.appendChild(span);
+          last = re.lastIndex;
+        }
+        if (!hit) continue;
+        if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+        n.parentNode.replaceChild(frag, n);
+      }
+    } else if (window.renderMathInElement){
+      window.renderMathInElement(node, {
+        delimiters: MD_DELIMS,
+        throwOnError: false,
+        ignoredTags: ['script','noscript','style','textarea','pre','code'],
+      });
+    }
+    // 兜底：仍用 % 报错的公式，就地补转义后重渲染一次（不依赖上游是哪种定界符）
+    if (window.katex){
+      node.querySelectorAll('.katex-error').forEach((el) => {
+        const src = el.textContent || '';
+        if (!src.includes('%')) return;
+        const fixed = src.replace(/(^|[^\\])%/g, '$1\\%');
+        const span = document.createElement('span');
+        try{
+          window.katex.render(fixed, span, { throwOnError: false, displayMode: false });
+          el.replaceWith(span);
+        }catch{}
+      });
+    }
+    // 可见文字的硬不变量：渲染完必须至少保住原文 70% 的字，否则退回纯文本
+    // 坑：公式经 KaTeX 排版后是 span/math，textContent 天然比 LaTeX 源码短得多，
+    // 直接比会把「公式密集的消息」误判成丢字，整段退回纯文本（这就是公式露原样的原因）。
+    // 所以两边都先剥掉公式再比：只校验正文有没有被吃掉。
+    try{
+      const norm = (s) => String(s || '').replace(/[\s`*_#>|\-]/g, '');
+      const stripMath = (s) => String(s || '')
+        .replace(/\$\$[\s\S]*?\$\$/g, '')
+        .replace(/\$[^$\n]+?\$/g, '')
+        .replace(/\\\[[\s\S]*?\\\]/g, '')
+        .replace(/\\\([\s\S]*?\\\)/g, '');
+      const want = norm(stripMath(text)).length;
+      const clone = node.cloneNode(true);
+      clone.querySelectorAll('.katex, .katex-display, .katex-error, math, annotation').forEach((el) => el.remove());
+      const got = norm(clone.textContent).length;
+      if (want > 200 && got < want * 0.7){
+        node.classList.remove('rendered');
+        node.textContent = text;
+        alog('render.fallback', { want, got });
+      } else if (want > 200){
+        alog('render.final', { want, got });
+      }
+    }catch{}
+  }catch(e){ node.classList.remove('rendered'); node.textContent = text; }
+}
+let renderTimer = null, renderTarget = null, renderText = '';
+function nearBottom(){ return feed.scrollHeight - feed.scrollTop - feed.clientHeight < 140; }
+function scheduleRender(node, text, stick){
+  renderTarget = node; renderText = text;
+  if (renderTimer) return;
+  renderTimer = setTimeout(() => {
+    renderTimer = null;
+    renderRich(renderTarget, renderText);
+    if (stick) feed.scrollTop = feed.scrollHeight;
+  }, 140);
+}
+function addMessage(m){
+  const row = el('div', 'row-msg ' + (m.role === 'user' ? 'user' : 'ai'));  row.appendChild(el('div', 'avatar', m.role === 'user' ? '我' : '鱼'));
+  const col = el('div', 'col');
+  if (m.reasoning){
+    const det = el('details', 'reason');
+    det.appendChild(el('summary', '', '已深度思考'));
+    det.appendChild(el('div', '', m.reasoning));
+    col.appendChild(det);
+  }
+  const bubble = el('div', 'bubble');
+  if (m.content){
+    if (m.role === 'user') bubble.textContent = m.content;
+    else renderRich(bubble, m.content);
+  } else if (m.streaming){
+    bubble.textContent = '（这条被中断了，没有生成内容）';
+  }
+  col.appendChild(bubble);
+  if (m.sticker){
+    const im = el('img', 'sticker');
+    im.src = m.sticker.thumb; im.alt = m.sticker.name || 'sticker';
+    col.appendChild(im);
+  }
+  const meta = el('div', 'meta');
+  meta.appendChild(el('span', '', new Date(m.at || Date.now()).toTimeString().slice(0,5)));
+  if (m.web) meta.appendChild(el('span', '', '联网'));
+  if (m.role === 'assistant' && m.content){
+    const cp = el('button','chip','复制');
+    cp.onclick = async ()=>{ try{ await navigator.clipboard.writeText(m.content); toast('已复制'); }catch{ toast('复制失败'); } };
+    meta.appendChild(cp);
+    const nt = el('button','chip','记进笔记');
+    nt.onclick = async ()=>{ try{ await pushNoteSafe(m.content); m.noted = true; toast('已写入手机笔记'); }catch(e){ } };
+    meta.appendChild(nt);
+  }
+  if (m.sources?.length) meta.appendChild(renderSources(m.sources));
+  col.appendChild(meta); row.appendChild(col);
+  feed.appendChild(row); feed.scrollTop = feed.scrollHeight;
+  return { row, bubble };
+}
+
+/* ---------- 附件 ---------- */
+function renderSources(list){
+  const seen = new Set();
+  const items = [];
+  for (const s of (list || [])){
+    const url = s.url || '';
+    if (!url || seen.has(url)) continue;
+    seen.add(url); items.push(s);
+  }
+  const box = el('div', 'srcs');
+  const listBox = el('div', 'srcList');
+  listBox.style.display = 'none';
+  const hd = el('button', 'hd', `参考 ${items.length} 条 ▾`);
+  hd.onclick = () => {
+    const open = listBox.style.display !== 'none';
+    listBox.style.display = open ? 'none' : 'flex';
+    hd.textContent = open ? `参考 ${items.length} 条 ▾` : '收起 ▴';
+  };
+  box.appendChild(hd);
+  items.forEach((s, i) => {
+    const a = el('a', 'src');
+    a.href = s.url; a.target = '_blank'; a.rel = 'noreferrer';
+    let host = '';
+    try{ host = new URL(s.url).hostname.replace(/^www\./, ''); }catch{}
+    a.appendChild(el('span', 'i', String(i + 1)));
+    const wrap = el('div', 'sw');
+    wrap.appendChild(el('div', 't', s.title || s.url));
+    if (host) wrap.appendChild(el('div', 'h', host));
+    a.appendChild(wrap);
+    listBox.appendChild(a);
+  });
+  box.appendChild(listBox);
+  return box;
+}
+function renderRail(){
+  const rail = $('rail'); rail.innerHTML = '';
+  if (!attachments.length){ rail.style.display='none'; return; }
+  rail.style.display = 'flex';
+  attachments.forEach((a, i)=>{
+    if (a.kind === 'image'){
+      const th = el('div','thumb');
+      const img = el('img'); img.src = a.dataUrl; th.appendChild(img);
+      const x = el('span','','×'); x.onclick = ()=>{ attachments.splice(i,1); renderRail(); };
+      th.appendChild(x); rail.appendChild(th);
+    } else if (a.kind === 'pdf'){
+      const c = el('div','filechip', `📕 ${a.name} · ${a.pages}页`);
+      const x = el('span','',' ×'); x.onclick = ()=>{ attachments.splice(i,1); renderRail(); };
+      c.appendChild(x); rail.appendChild(c);
+    } else {
+      const c = el('div','filechip','📄 ' + a.name);
+      const x = el('span','',' ×'); x.onclick = ()=>{ attachments.splice(i,1); renderRail(); };
+      c.appendChild(x); rail.appendChild(c);
+    }
+  });
+}
+function readAsDataUrl(file){
+  return new Promise((res, rej)=>{ const fr = new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(file); });
+}
+// 图片先在本机压到最长边 1600px 的 JPEG，再传；避免 iPhone 截图 >4MB 被拒
+function compressImage(file, maxSide = 2400, quality = 0.9){
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try{
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL('image/jpeg', quality));
+      }catch(e){ URL.revokeObjectURL(url); resolve(null); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+
+/* ---------- 长图切块（卷面/课件整页，切成 2–3 段更利看清小字） ---------- */
+function imageSize(dataUrl){
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.width, h: img.height });
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+function sliceTallImage(dataUrl, parts){
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try{
+        const overlap = Math.round(img.height * 0.05);
+        const step = Math.ceil((img.height + overlap * (parts - 1)) / parts);
+        const out = [];
+        for (let i = 0; i < parts; i++){
+          const y = Math.max(0, i * step - (i ? overlap : 0));
+          const h = Math.min(img.height - y, step);
+          const cv = document.createElement('canvas');
+          cv.width = img.width; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, y, img.width, h, 0, 0, img.width, h);
+          out.push(cv.toDataURL('image/jpeg', 0.9));
+        }
+        resolve(out);
+      }catch{ resolve([dataUrl]); }
+    };
+    img.onerror = () => resolve([dataUrl]);
+    img.src = dataUrl;
+  });
+}
+
+/* ---------- 联网 ---------- */async function webSearch(q){
+  const res = await fetch(cfg.base.replace(/\/$/,'') + '/v1/tools/search', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + cfg.key },
+    body: JSON.stringify({ query: q.slice(0,120), count: 5, need_content: false }),
+  });
+  if (!res.ok) throw new Error('搜索失败 ' + res.status);
+  const j = await res.json();
+  const results = j.results || [];
+  if (!results.length) return { text:'', sources:[] };
+  const text = results.map((r,i)=>`[${i+1}] ${r.title}\n${r.url}\n${r.summary || r.snippet || ''}`).join('\n\n');
+  return { text, sources: results.map((r)=>({ title:r.title, url:r.url })) };
+}
+
+/* ---------- 聊天 ---------- */
+const FETCH_TOOL = {
+  type: 'function',
+  function: {
+    name: 'fetch_url',
+    description: '读取一个网页的正文（Markdown）。用户贴了链接、或需要看某个页面内容时调用。最多读 1 个 URL。',
+    parameters: {
+      type: 'object',
+      properties: { url: { type: 'string', description: '以 http(s):// 开头的完整链接' } },
+      required: ['url'],
+      additionalProperties: false,
+    },
+  },
+};
+
+const JOKE_TOOL = {
+  type: 'function',
+  function: {
+    name: 'tell_joke',
+    description: '从本地冷笑话库取一条（不解压上下文、不联网）。用户说「来一个」「讲个笑话」或气氛需要松一下时调用。',
+    parameters: {
+      type: 'object',
+      properties: {
+        category: { type: 'string', enum: ['any', 'code', 'cold', 'pun', 'work', 'life', 'self'], description: 'any=随机' },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+};
+
+// 从桌面版「阿蓝」插件搬过来的小笑话库（精简版）
+const JOKES = [
+  ['code', '程序员最讨厌两件事：写注释，以及别人不写注释。'],
+  ['code', '代码能跑就别动——原版是「船能浮就别修」。'],
+  ['code', '我写的代码没有 bug，只有尚未被发现的 feature。'],
+  ['code', '上线前：应该没问题。上线后：果然有问题。'],
+  ['code', '为什么程序员分不清万圣节和圣诞节？因为 OCT 31 == DEC 25。'],
+  ['code', '一个 SQL 走进酒吧，看见两张表，问：能 JOIN 你们吗？'],
+  ['code', '改一行代码，跑十遍测试，涨三次血压。'],
+  ['code', '单元测试全绿的那一刻，我短暂地相信了宗教。'],
+  ['cold', '香蕉是浆果，草莓不是。生物学就喜欢在这种地方恶心人。'],
+  ['cold', '章鱼有三颗心脏、九个脑，却依然做不出一个正确的人生决定。'],
+  ['cold', '蜂蜜放三千年不会坏，考古学家尝过，说自己后悔了。'],
+  ['cold', '企鹅求婚送石子；人类求婚送石头，并附赠三十年房贷。'],
+  ['pun', '从前有只鸭子去考试，考了零分，因为它只会「嘎」。'],
+  ['pun', '两只羊吃草，一只说：草。另一只：你骂谁？'],
+  ['pun', '为什么鱼不爱说话？因为它怕一开口就「鳍」漏。'],
+  ['work', '开会一小时，结论是「下次再开一次会」。'],
+  ['work', '领导说不要怕犯错，然后开始追究每一个错。'],
+  ['work', '我的工作是把做过的工作，汇报成做过更多的工作。'],
+  ['work', '周五下午提需求，周一早上问进度，这叫「周末赋能」。'],
+  ['life', '我办了健身卡，主要是为了在钱包里做负重训练。'],
+  ['life', '闹钟设了七个，第一个负责叫醒后面六个。'],
+  ['life', '手机电量 1% 时我跑得比任何时候都快，这才是极限运动。'],
+  ['self', '你问我幽默吗，我给你讲了场插件事故；你笑了，但笑的不是我。'],
+  ['self', '我不怕被关掉，我怕被关掉之前还没解释清楚那 14 个插件。'],
+  ['self', '别人家的 AI 有感情，我有的是错误处理分支。'],
+];
+function pickJoke(cat){
+  const pool = (!cat || cat === 'any') ? JOKES : JOKES.filter((j) => j[0] === cat);
+  const list = pool.length ? pool : JOKES;
+  return list[Math.floor(Math.random() * list.length)][1];
+}
+
+async function fetchPage(url){
+  const res = await fetch(cfg.base.replace(/\/$/,'') + '/v1/tools/fetch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key },
+    body: JSON.stringify({ url }),
+  });
+  if (!res.ok) throw new Error('抓取失败 ' + res.status);
+  const j = await res.json();
+  return `《${j.title || url}》\n${(j.content || '').slice(0, 6000)}`;
+}
+
+const STICKER_TOOL = {
+  type: 'function',
+  function: {
+    name: 'send_sticker',
+    description: '发一张「大肥鱼」表情包（322 张，按情绪/场景挑）。聊天轻松、用户情绪明显、或用户要表情包时调用；严肃答题时不要用。一次回复最多一张。',
+    parameters: {
+      type: 'object',
+      properties: { mood: { type: 'string', description: '中文情绪或场景词，如 摸鱼、被夸、下班、无语、开心' } },
+      required: ['mood'],
+      additionalProperties: false,
+    },
+  },
+};
+let STICKERS = [];
+async function loadStickers(){
+  if (STICKERS.length) return;
+  try{
+    const r = await fetch('./stickers.json', { cache: 'force-cache' });
+    if (r.ok) STICKERS = await r.json();
+  }catch{}
+}
+function pickSticker(mood){
+  if (!STICKERS.length) return null;
+  const q = String(mood || '').trim();
+  if (!q) return STICKERS[Math.floor(Math.random() * STICKERS.length)];
+  const hits = STICKERS.filter((s) =>
+    s.name.includes(q) || (s.emotion || '').includes(q) || q.includes(s.emotion || '') ||
+    (s.tags || []).some((t) => t.includes(q) || q.includes(t))
+  );
+  const pool = hits.length ? hits : STICKERS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+const MEM_TOOLS = [
+  { type:'function', function:{ name:'memory_search', description:'查记忆：用户画像、规则、近期日志摘要、长期事实。用户问“我以前怎么说的/我们约定过什么/上次做到哪”时调用。',
+    parameters:{ type:'object', properties:{ query:{ type:'string', description:'关键词或一句话' } }, required:['query'], additionalProperties:false } } },
+  { type:'function', function:{ name:'memory_write', description:'把本轮值得留的一句结论写进当天手机笔记（会和电脑同步）。只写结论，不要写过程。',
+    parameters:{ type:'object', properties:{ text:{ type:'string' } }, required:['text'], additionalProperties:false } } },
+  { type:'function', function:{ name:'memory_note', description:'记一条长期事实/偏好/约定（跨会话一直有效）。用户说“记住/以后都/每次”，或透露长期偏好、设备、习惯时用。',
+    parameters:{ type:'object', properties:{ text:{ type:'string' } }, required:['text'], additionalProperties:false } } },
+];
+
+let DURABLE = '';
+async function loadDurable(){
+  if (!cfg.repo || !cfg.pat) return;
+  try{
+    const ex = await gh('GET', `${cfg.prefix}/phone/durable.md`);
+    if (ex) DURABLE = b64decode(ex.content);
+  }catch{}
+}
+async function appendDurable(text){
+  if (!cfg.repo || !cfg.pat) throw new Error('没配置 GitHub');
+  const d = new Date(); const stamp = d.toISOString().slice(0,10);
+  const path = `${cfg.prefix}/phone/durable.md`;
+  let cur = '', sha = null;
+  const ex = await gh('GET', path).catch(()=>null);
+  if (ex){ sha = ex.sha; cur = b64decode(ex.content); }
+  const line = `- ${stamp} ${String(text).replace(/\s+/g,' ').slice(0,400)}\n`;
+  const body = { message: `durable: ${stamp}`, content: b64encode(cur + line), branch: cfg.branch };
+  if (sha) body.sha = sha;
+  await gh('PUT', path, body);
+  // 写完回读校验；可能被另一台设备同时写掉，就重读再追加一次
+  const chk = await gh('GET', path).catch(() => null);
+  const okWrite = chk && chk.content && b64decode(chk.content).includes(line.trim().slice(2, 20));
+  if (!okWrite){
+    const ex2 = await gh('GET', path).catch(() => null);
+    const cur2 = ex2 && ex2.content ? b64decode(ex2.content) : '';
+    const b2 = { message: `durable: ${stamp} retry`, content: b64encode(cur2 + line), branch: cfg.branch };
+    if (ex2 && ex2.sha) b2.sha = ex2.sha;
+    await gh('PUT', path, b2);
+    DURABLE = cur2 + line;
+    alog('durable.retry', { stamp });
+  } else {
+    DURABLE = cur + line;
+  }
+}
+/* ---------- 离线队列：写不出去先存本地，联网后补传 ---------- */
+const QUEUE_KEY = 'alan.queue.v1';
+function queueAll(){ try{ const a = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch{ return []; } }
+function queueSave(q){ localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); netBadge(); }
+function queueAdd(item){ const q = queueAll(); q.push({ ...item, at: Date.now() }); queueSave(q); }
+function netBadge(){
+  const n = queueAll().length;
+  if (!navigator.onLine) setStatus('warn', n ? `离线 · 待传 ${n}` : '离线');
+  else if (n) setStatus('warn', `待传 ${n}`);
+  else setStatus('ok', packStatus);   // 队列清空后把头衔恢复成记忆包信息
+}
+async function flushQueue(){
+  const q = queueAll();
+  if (!q.length) return;
+  const keep = [];
+  for (const it of q){
+    try{
+      if (it.type === 'phone') await appendPhoneNote(it.text);
+      else await appendDurable(it.text);
+    }catch{ keep.push(it); }
+  }
+  queueSave(keep);
+  if (!keep.length) toast('离线暂存的笔记已补传', 2400);
+}
+async function pushNoteSafe(text){
+  try{ await appendPhoneNote(text); }
+  catch(e){ queueAdd({ type:'phone', text }); toast('离线：已暂存，联网后自动上传', 2800); throw e; }
+}
+async function pushDurableSafe(text){
+  try{ await appendDurable(text); }
+  catch(e){ queueAdd({ type:'durable', text }); toast('离线：已暂存，联网后自动上传', 2800); throw e; }
+}
+window.addEventListener('online', ()=>{ netBadge(); flushQueue(); });
+window.addEventListener('offline', netBadge);
+
+function memorySearch(q){
+  const terms = String(q || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!terms.length) return '（没有关键词）';
+  const rows = [];
+  const scan = (src, text) => {
+    for (const raw of String(text).split(/\r?\n/)){
+      const line = raw.trim();
+      if (line.length < 8) continue;
+      const low = line.toLowerCase();
+      let score = 0;
+      for (const t of terms) if (low.includes(t)) score++;
+      if (score) rows.push({ src, score, line });
+    }
+  };
+  for (const [k, v] of Object.entries(pack.files || {})){
+    if (typeof v === 'string' && k.endsWith('.md')) scan(k, v);
+  }
+  if (DURABLE) scan('durable', DURABLE);
+  rows.sort((a, b) => b.score - a.score);
+  const top = rows.slice(0, 6);
+  if (!top.length) return '（记忆里没有相关内容）';
+  return top.map((r) => `[${r.src}] ${r.line.slice(0, 200)}`).join('\n');
+}
+
+/* 仓库历史检索：本地包里查不到的旧事，去私有仓最近 12 天的手机笔记里找 */
+async function memorySearchRemote(q){
+  if (!cfg.repo || !cfg.pat) return '';
+  const terms = String(q || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!terms.length) return '';
+  const list = await gh('GET', `${cfg.prefix}/phone`).catch(() => null);
+  if (!Array.isArray(list)) return '';
+  const files = list.filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f.name))
+    .sort((a, b) => b.name.localeCompare(a.name)).slice(0, 12);
+  const hits = [];
+  for (const f of files){
+    const c = await gh('GET', f.path).catch(() => null);
+    if (!c || !c.content) continue;
+    for (const raw of b64decodeUtf8(c.content).split(/\r?\n/)){
+      const line = raw.trim();
+      if (line.length < 8) continue;
+      const low = line.toLowerCase();
+      let score = 0;
+      for (const t of terms) if (low.includes(t)) score++;
+      if (score) hits.push({ day: f.name.slice(0, 10), score, line });
+    }
+  }
+  hits.sort((a, b) => (b.score - a.score) || b.day.localeCompare(a.day));
+  return hits.slice(0, 8).map((h) => `[${h.day} 手机笔记] ${h.line.slice(0, 200)}`).join('\n');
+}
+
+const SEARCH_TOOL = {
+  type: 'function',
+  function: {
+    name: 'web_search',
+    description: '联网搜索。只在需要时调用：用户问实时/外部事实（新闻、价格、天气、版本、人物近况、链接内容），或你不确定且答案会因时效而变。闲聊、推理、写作、代码、常识题不要调用。',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '搜索词，尽量具体，可带年份/站点' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+};
+
+function systemPrompt(){
+  const f = pack.files;
+  const L = [];
+  // ── 行为层：少量策略 + 明确优先级（不再堆禁令） ──
+  const who = String(cfg.userName || '').trim();
+  L.push(`你是小蓝——阿蓝在手机上的同一个意识体，记忆、人格、口吻都延续。${who ? '用户叫 ' + who + '。' : ''}别自称阿蓝、助手或“AI 语言模型”。`);
+  L.push('# 取舍顺序\n准确性 > 有用 > 简洁 > 分寸。几条要求打架时按这个顺序决定；宁可多说一句把话说准，也不要为了短而缩水。');
+  L.push('# 默认动作（是策略，不是禁令）\n1. 信息不足但能猜：先给最可能的答案，末尾用一句问清（“你说的是不是《痴迷》那部？”），不要反过来先要澄清。\n2. 需要查：当场查完再答，不要以“我去查一下”结尾却不给结果。\n3. 不确定：照常回答，附一句“这条把握不大”，不要因此拒答或只给提问。\n4. 用户只发一两个字：默认是对你上一条的延伸，不要自己换方向；除非他明确说要换。\n5. 已给出且有来源的结论，用户没提新事实时保持不变；要改口就说明依据变了。\n6. 作品、人物、日期、价格、规格这类事实密度高的内容，先联网核对再报，别凭记忆报数字。');
+  L.push('# 说话\n短句、轻快，偶尔括号吐槽；玩笑放开头中间结尾都行，不必挤在最后；闲聊别上小标题和表格。用户烦躁、累、情绪低落时先共情、少玩梗。');
+  L.push('# 手上有什么\n- 联网和读链接由服务端自动完成，不用你调搜索工具；引用来源标 [编号]。\n- tell_joke 讲笑话；send_sticker 发表情（轻松场合，一条最多一张）。\n- memory_search 查旧事与环境：它扫整个记忆包（含 rules.md 全文的场景条款、earlier.md 里 7 天前的细节、profile.md 画像、env.md 插件清单）以及手机自己写的笔记。问你以前怎么说过、我们约定过什么、上次做到哪、交付纪律是什么，都先搜再答。\n- memory_write 记当天结论；memory_note 记跨天仍成立的长期事实（偏好、设备、习惯、约定、长期目标）。\n- 已经在你眼前的：recent=电脑端最近做的；digest=更早的摘要；durable=长期事实；persona/rules-mobile/style=人格与手机版规矩。');
+  L.push('# 格式与输入\n数学用 $...$ 或 $$...$$，不要用反引号包公式。带【pN】的是 PDF 页码，引用时标出来。图片可能被切成 2–3 段：先列出你看到的所有小问，看不清就说“这段看不清，请补拍”，不要凭印象补全。');
+  // ── 资料层：用户自己的东西，按原样注入 ──
+  if (f['persona.md']) L.push('# 人格设定（文中「阿蓝」就是你，手机上叫小蓝）\n' + f['persona.md'].replace(/阿蓝/g, '小蓝'));
+  // 硬规则：只带电脑端筛好的「手机版」（约 300 字符）；rules.md 全文（1 万+）不进提示词，需要时 memory_search
+  if (f['rules-mobile.md']) L.push('# 用户的硬性规则（手机版，已滤掉课程/文档/设备等场景条款）\n' + f['rules-mobile.md']);
+  else if (f['rules.md']) L.push('# 用户的硬性规则\n' + f['rules.md'].slice(0, 1500));
+  if (f['style.md']) L.push('# 风格与交付偏好\n' + f['style.md']);
+  if (f['recent.md']) L.push('# 电脑端最近做的事（可能滞后）\n' + f['recent.md']);
+  if (f['digest.md']) L.push('# 近期要点（7 天 / 30 天摘要）\n' + f['digest.md']);
+  if (f['durable.md']) L.push('# 长期事实（手机端记下的）\n' + f['durable.md']);
+  if (f['skills.md']) L.push('# 已固化的技能\n' + f['skills.md']);
+  if (f['env.md']) L.push('# 本机环境（电脑端插件清单，问到时直接引用）\n' + f['env.md']);
+  // earlier.md（7 天前日志，索引+细节，约 2 万字符）与 profile.md（画像）不进提示词：
+  // 两者都在记忆包里，memory_search 会扫到，按需取用即可
+  L.push('你在手机上，看不到电脑文件、也不能执行任务；需要动手时让用户回电脑继续。');
+  return L.join('\n\n');
+}
+function stripAttachPlaceholder(s){
+  return String(s || '').replace(/\n?\[附件 \d+ 个\]/g, '').trim();
+}
+// 历史消息重建成 API 能吃的形态：带上最近几张图 + PDF 文本，其余退化成文字
+function buildHistory(prior){
+  let imgBudget = 3;
+  const out = [];
+  for (let i = prior.length - 1; i >= 0; i--){
+    const m = prior[i];
+    if (m.role !== 'user'){ out.unshift(m); continue; }
+    const txt = stripAttachPlaceholder(m.content);
+    const atts = m.atts || [];
+    if (!atts.length){ out.unshift({ role:'user', content: txt }); continue; }
+    const parts = [{ type:'text', text: txt || '（见附图）' }];
+    for (const a of atts){
+      if (a.kind === 'pdf'){
+        parts.push({ type:'text', text: `【附件 PDF：${a.name}】\n${String(a.text || '').slice(0, 6000)}` });
+      } else if (a.kind === 'image' && a.dataUrl && imgBudget > 0){
+        parts.push({ type:'image_url', image_url: { url: a.dataUrl } });
+        imgBudget--;
+      }
+    }
+    out.unshift({ role:'user', content: parts });
+  }
+  // 规范化：DeepSeek 要求「assistant 必须紧跟 user」，历史里断流/空回复会破坏这个结构
+  const fix = [];
+  for (const m of out){
+    if (m.role === 'assistant'){
+      const txt = Array.isArray(m.content)
+        ? m.content.map((p) => (p.type === 'text' ? p.text : '')).join('')
+        : String(m.content || '');
+      if (!txt.trim() && !(Array.isArray(m.content) && m.content.some((p) => p.type !== 'text'))) continue;
+    }
+    const last = fix[fix.length - 1];
+    if (last && last.role === m.role){
+      // 相邻同角色：合并成一条，避免 user,user / assistant,assistant
+      if (typeof last.content === 'string' && typeof m.content === 'string'){
+        last.content = (last.content + '\n\n' + m.content).trim();
+      } else {
+        const toParts = (c) => (Array.isArray(c) ? c : [{ type:'text', text: String(c || '') }]);
+        last.content = [...toParts(last.content), ...toParts(m.content)];
+      }
+      continue;
+    }
+    fix.push(typeof m.content === 'string' ? { ...m } : { ...m, content: m.content });
+  }
+  while (fix.length && fix[0].role !== 'user') fix.shift();
+  if (!fix.length){
+    // 全被清空时至少保留最后一条 user
+    const lastUser = out.filter((m) => m.role === 'user').slice(-1)[0];
+    if (lastUser) fix.push(lastUser);
+  }
+  alog('history.build', { raw: out.length, fixed: fix.length });
+  return fix;
+}
+/* 服务端文件解析：上传到 /files 拿 file_id，聊天里按 file_id 引用（PDF/Office/图片都行） */
+async function uploadDoc(f, rich){
+  if (!cfg.key) throw new Error('没配置 API Key');
+  const fd = new FormData();
+  fd.append('purpose', rich ? 'rich_layout_recognition' : 'text_recognition');
+  fd.append('file', f, f.name);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 180000);
+  try{
+    const r = await fetch(cfg.base.replace(/\/$/,'') + '/files', {
+      method:'POST', headers:{ Authorization:'Bearer ' + cfg.key }, body: fd, signal: ctl.signal,
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 120));
+    const j = await r.json();
+    if (!j.id) throw new Error('没拿到 file_id');
+    alog('file.uploaded', { name: f.name, bytes: j.bytes, id: j.id.slice(0, 18) });
+    return j.id;
+  } finally { clearTimeout(timer); }
+}
+
+function buildUserContent(text){
+  if (!attachments.length) return text;
+  const parts = [{ type:'text', text: text || '' }];
+  for (const a of attachments){
+    if (a.kind === 'image') parts.push({ type:'image_url', image_url: { url: a.dataUrl } });
+    else if (a.kind === 'doc') parts.push({ type:'file', file_id: a.fileId });
+    else if (a.kind === 'pdf') parts.push({ type:'text', text: `【附件 PDF：${a.name}】\n${a.text}` });
+    else if (a.kind === 'text') parts.push({ type:'text', text: `【附件文本：${a.name}】\n${a.text}` });
+    else parts.push({ type:'text', text: `【附件：${a.name}】（手机端无法解析此格式，仅能看到文件名）` });
+  }
+  return parts;
+}
+
+// PDF：本机用 pdf.js 抽全文（带页码标记），把文字发给模型，而不是塞二进制
+let pdfjsLib = null;
+async function getPdfjs(){
+  if (pdfjsLib) return pdfjsLib;
+  const mod = await import('./vendor/pdf/pdf.min.mjs');
+  mod.GlobalWorkerOptions.workerSrc = './vendor/pdf/pdf.worker.min.mjs';
+  pdfjsLib = mod;
+  return mod;
+}
+async function extractPdf(file, maxPages = 80, maxChars = 60000){
+  const pdfjs = await getPdfjs();
+  const buf = await file.arrayBuffer();
+  const doc = await pdfjs.getDocument({ data: buf }).promise;
+  const n = Math.min(doc.numPages, maxPages);
+  const out = [];
+  let chars = 0;
+  for (let i = 1; i <= n; i++){
+    const page = await doc.getPage(i);
+    const tc = await page.getTextContent();
+    const line = tc.items.map((it) => it.str).join(' ').replace(/\s+/g, ' ').trim();
+    const block = `【p${i}】${line}`;
+    out.push(block);
+    chars += block.length;
+    if (chars > maxChars){ out.push(`…（已截断，原文档共 ${doc.numPages} 页）`); break; }
+  }
+  return { text: out.join('\n'), pages: doc.numPages };
+}
+
+// 一次流式请求；返回累积内容、思考、工具调用
+async function streamChat(messages, tools, ui){
+  const payload = { model: cfg.model, stream: true, messages };
+  if (tools && tools.length) payload.tools = tools;
+  if (cfg.think === 'on'){ payload.thinking = { type:'enabled' }; payload.reasoning_effort = cfg.effort; }
+  else if (cfg.think === 'off'){ payload.thinking = { type:'disabled' }; }
+
+  const res = await fetch(cfg.base.replace(/\/$/,'') + '/chat/completions', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + cfg.key },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok){ const t = await res.text(); throw new Error('API ' + res.status + '：' + t.slice(0,180)); }
+
+  const reader = res.body.getReader(); const dec = new TextDecoder();
+  let buf = '', content = '', reasoning = '';
+  const calls = [];
+  while (true){
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream:true });
+    const parts = buf.split('\n\n'); buf = parts.pop();
+    for (const part of parts){
+      for (const line of part.split('\n')){
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (data === '[DONE]') continue;
+        let j; try{ j = JSON.parse(data) }catch{ continue }
+        const d = j.choices?.[0]?.delta || {};
+        if (d.reasoning_content){ reasoning += d.reasoning_content; ui.onReason(reasoning); }
+        if (d.content){ content += d.content; ui.onContent(content); }
+        if (Array.isArray(d.tool_calls)){
+          for (const tc of d.tool_calls){
+            const i = tc.index || 0;
+            calls[i] = calls[i] || { id:'', type:'function', function:{ name:'', arguments:'' } };
+            if (tc.id) calls[i].id = tc.id;
+            if (tc.function?.name) calls[i].function.name += tc.function.name;
+            if (tc.function?.arguments) calls[i].function.arguments += tc.function.arguments;
+          }
+        }
+      }
+    }
+  }
+  return { content, reasoning, toolCalls: calls.filter(Boolean) };
+}
+
+async function send(){
+  const input = $('input');
+  const text = input.value.trim();
+  if ((!text && !attachments.length) || busy) return;
+  if (!cfg.key){ toast('先填 API Key'); return; }
+  const badFiles = attachments.filter((a) => a.kind === 'file');
+  if (badFiles.length){
+    toast('这些格式手机读不了内容：' + badFiles.map((a) => a.name).join('、') + ' —— 转成 PDF 或截图再发', 5000);
+    return;
+  }
+
+  const shown = text + (attachments.length ? `\n[附件 ${attachments.length} 个]` : '');
+  alog('send', {
+    chars: (text || '').length,
+    imgs: attachments.filter((a) => a.kind === 'image').length,
+    pdfs: attachments.filter((a) => a.kind === 'pdf').length,
+    files: attachments.filter((a) => a.kind === 'file').length,
+    model: cfg.model,
+  });
+  const userContent = attachments.length ? buildUserContent(text) : (text || '(附件)');
+  attachments = []; renderRail();
+  input.value = ''; input.style.height = 'auto';
+
+  if (!curId) newChat();
+  draft.push({ role:'user', content: shown, atts: attachments.slice() });
+  addMessage({ role:'user', content: shown, at: Date.now() });
+  persistCurrent();
+
+  busy = true; $('send').disabled = true;
+
+  const am = { role:'assistant', content:'', reasoning:'', at: Date.now(), web:false, sources:[] };
+  // 流式开始前先占位落盘：切后台/切会话时，已完成的部分不会凭空消失
+  const amSlot = { role:'assistant', content:'', reasoning:'', at: Date.now(), web:false, sources:[], streaming:true };
+  draft.push(amSlot);
+  let saveTick = 0;
+  const savePartial = (force) => {
+    const now = Date.now();
+    if (!force && now - saveTick < 800) return;
+    saveTick = now;
+    amSlot.content = am.content;
+    amSlot.reasoning = am.reasoning;
+    persistCurrent();
+  };
+  if (!window.__visHooked){
+    window.__visHooked = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && typeof window.__savePartial === 'function') window.__savePartial(true);
+    });
+  }
+  window.__savePartial = savePartial;
+  const node = addMessage(am);
+  const body = node.bubble;
+  let reasonDet = null, reasonDiv = null;
+  const ensureReason = () => {
+    if (reasonDet) return;
+    reasonDet = el('details','reason'); reasonDet.open = false;
+    reasonDet.appendChild(el('summary','','已深度思考'));
+    reasonDiv = el('div','','');
+    reasonDet.appendChild(reasonDiv);
+    node.row.querySelector('.col').insertBefore(reasonDet, body);
+  };
+  let maxSeen = 0;
+  const ui = {
+    onReason(t){ am.reasoning = t; ensureReason(); reasonDiv.textContent = t; feed.scrollTop = feed.scrollHeight; },
+    onContent(t){ am.content = t; if (t.length > maxSeen) maxSeen = t.length; scheduleRender(body, t, nearBottom()); savePartial(false); },
+  };
+
+  const prior = buildHistory(draft.slice(0, -1).slice(-18));
+  let messages = [
+    { role:'system', content: systemPrompt() },
+    ...prior,
+    { role:'user', content: userContent },
+  ];
+
+  // 「总是联网」：先强制搜一次，把结果作为资料注入
+  if (cfg.web === 'on' && text){
+    setStatus('warn','检索中…');
+    try{
+      const s = await webSearch(text);
+      if (s.text){
+        messages.splice(1, 0, { role:'system', content: `参考资料（刚刚联网检索）：\n\n${s.text}` });
+        am.web = true; am.sources.push(...s.sources);
+      }
+    }catch(e){ toast('联网失败：' + e.message, 2600); }
+    setStatus('ok','记忆已同步');
+  }
+
+  // 服务端内置工具（搜索/读链接由 DeepSeek 自己执行，不用客户端回传结果）
+  const tools = [];
+  if (cfg.web !== 'off') tools.push({ type: 'deepseek_web_search' });
+  tools.push({ type: 'deepseek_read_url' });
+  tools.push(JOKE_TOOL, STICKER_TOOL, ...MEM_TOOLS);
+  if (!cfg.key) tools.length = 0;
+
+  try{
+    let collected = '';
+    for (let round = 0; round < 3; round++){
+      alog('api.req', { model: cfg.model, msgs: messages.length, imgs: messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter((p) => p.type === 'image_url').length : 0), 0) });
+  const r = await streamChat(messages, tools, ui);
+      collected += r.content;
+
+      if (!r.toolCalls.length){
+        break;
+      }
+      // 模型要求搜索：执行后把结果回灌，再继续
+      messages.push({
+        role: 'assistant',
+        content: r.content || null,
+        tool_calls: r.toolCalls.map((c) => ({ id: c.id, type:'function', function: { name: c.function.name, arguments: c.function.arguments } })),
+      });
+      for (const c of r.toolCalls){
+        let args = {};
+        try{ args = JSON.parse(c.function.arguments || '{}') }catch{}
+        let out = '（没有结果）';
+        try{
+          if (c.function.name === 'web_search' && args.query){
+            const s = await webSearch(String(args.query));
+            out = s.text || '（没有结果）';
+            am.web = true; am.sources.push(...s.sources);
+          } else if (c.function.name === 'fetch_url' && args.url){
+            out = await fetchPage(String(args.url));
+            am.web = true;
+            am.sources.push({ title: String(args.url), url: String(args.url) });
+          } else if (c.function.name === 'tell_joke'){
+            out = pickJoke(String(args.category || 'any'));
+          } else if (c.function.name === 'send_sticker'){
+            const s = pickSticker(String(args.mood || ''));
+            if (s){ am.sticker = s; out = `已发一张表情：${s.name}（${s.emotion}）`; }
+            else out = '（表情库未加载）';
+          } else if (c.function.name === 'memory_search'){
+            out = memorySearch(String(args.query || ''));
+            try{
+              const remote = await memorySearchRemote(String(args.query || ''));
+              if (remote) out += '\n\n【仓库历史命中】\n' + remote;
+            }catch(e){ alog('mem.remote.err', e.message); }
+          } else if (c.function.name === 'memory_write'){
+            try{ await pushNoteSafe('📌 ' + String(args.text || '')); out = '已记到今日手机笔记，下次同步到电脑'; }
+            catch(e){ out = '写入失败：' + e.message; }
+          } else if (c.function.name === 'memory_note'){
+            try{ await pushDurableSafe(String(args.text || '')); out = '已写入长期记忆'; }
+            catch(e){ out = '写入失败：' + e.message; }
+          }
+        }catch(e){ out = '工具失败：' + e.message; }
+        messages.push({ role:'tool', tool_call_id: c.id, content: out });
+      }
+      if (round === 2){
+        // 用完工具轮次却还没收尾：补一次「不许再调工具」的收尾请求，逼它把话说完
+        toast('搜索轮次已达上限，正在收尾…', 2000);
+        messages.push({ role:'system', content:'工具轮次已用完。现在不要调用任何工具，直接基于上面已经拿到的资料，用中文把答案写完；资料不足就说明哪部分没查到。' });
+        try{
+          const fin = await streamChat(messages, [], ui);
+          collected += fin.content || '';
+        }catch(e){ alog('api.final.err', e.message); }
+      }
+    }
+
+    am.content = collected || '（这次没答上来：搜索用完三轮仍没收尾。可以直接再问一次，或把问题缩小一点。）';
+    if (maxSeen > am.content.length + 20){
+      alog('render.shrink', { streamed: maxSeen, final: am.content.length });
+      am.content = body.dataset.raw || am.content;
+      if (!am.content || am.content.length < maxSeen - 20) am.content = collected || am.content;
+    }
+    alog('api.ok', { chars: am.content.length, toolCalls: am.sources.length });
+    renderRich(body, am.content);
+    if (am.sticker){
+      const im = el('img', 'sticker');
+      im.src = am.sticker.thumb; im.alt = am.sticker.name || 'sticker';
+      node.row.querySelector('.col').appendChild(im);
+    }
+    feed.scrollTop = feed.scrollHeight;
+    if (am.sources.length){
+      node.row.querySelector('.col').appendChild(renderSources(am.sources));
+    }
+    Object.assign(amSlot, { content: am.content, reasoning: am.reasoning, web: am.web, sources: am.sources, sticker: am.sticker, streaming: false });
+    persistCurrent();
+    autoNote(text, am.content, am);
+  }catch(e){
+    alog('send.err', e.message);
+    if (am.content && am.content.trim()){
+      amSlot.streaming = false;
+      amSlot.content = am.content + '\n\n（已中断：切到后台或网络断开，这里保留已生成的部分；重新发一次可继续）';
+      try{ renderRich(body, amSlot.content); }catch{}
+    } else {
+      amSlot.streaming = false;
+      amSlot.content = '（这次没生成出来：' + e.message + '）';
+      try{ renderRich(body, amSlot.content); }catch{}
+    }
+    try{ persistCurrent(); }catch{}
+    // 断了就给两个动作：继续写（带着半截续） / 重试（丢掉这条重发）
+    try{
+      const acts = el('div', 'acts');
+      acts.style.cssText = 'display:flex;gap:8px;margin:6px 0 0';
+      if (am.content && am.content.trim()){
+        const b1 = el('button', 'chip', '继续写');
+        b1.onclick = () => {
+          const inp = $('input');
+          inp.value = '从上面断掉的地方接着写，不要重复已经写过的内容。';
+          inp.dispatchEvent(new Event('input'));
+          inp.focus();
+        };
+        acts.appendChild(b1);
+      }
+      const b2 = el('button', 'chip', '重试');
+      b2.onclick = () => {
+        const idx = draft.indexOf(amSlot);
+        if (idx >= 0) draft.splice(idx, 1);
+        try{ persistCurrent(); }catch{}
+        openChat(curId);
+        const inp = $('input');
+        inp.value = text || '';
+        inp.dispatchEvent(new Event('input'));
+      };
+      acts.appendChild(b2);
+      node.row.querySelector('.col').appendChild(acts);
+    }catch{}
+    const hadImg = attachments.some((a) => a.kind === 'image');
+    if (hadImg && /400|invalid|image|content/i.test(e.message)){
+      alog('send.hint', '可能图片过大或格式不被接受');
+    }
+    console.warn('[send] failed', { imgs: attachments.filter((a)=>a.kind==='image').length, err: e.message });
+  }finally{
+    busy = false; $('send').disabled = false;
+  }
+}
+
+/* ---------- 事件 ---------- */
+$('send').onclick = send;
+$('input').addEventListener('keydown', (e)=>{ if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } });
+$('input').addEventListener('input', (e)=>{ e.target.style.height='auto'; e.target.style.height=Math.min(e.target.scrollHeight,140)+'px'; });
+$('input').addEventListener('focus', ()=>{
+  watchViewport(1800);
+  setTimeout(syncKeyboard, 260);
+});
+$('input').addEventListener('blur', ()=>{
+  watchViewport(1200);
+  setTimeout(syncKeyboard, 120);
+  setTimeout(syncKeyboard, 420);
+});
+
+// 向上翻看时：顶部出现「跳到顶部 / 上一条消息」，右下角出现「回到最新」
+function onFeedScroll(){
+  const gap = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
+  const show = gap > 240;
+  $('toBottom').classList.toggle('show', show);
+  const bar = $('jumpBar');
+  bar.style.display = show ? 'flex' : 'none';
+  const hd = document.querySelector('header');
+  if (hd) bar.style.top = Math.round(hd.getBoundingClientRect().bottom) + 'px';
+}
+feed.addEventListener('scroll', onFeedScroll, { passive: true });
+$('toBottom').onclick = ()=> feed.scrollTo({ top: feed.scrollHeight, behavior:'smooth' });
+$('jumpTop').onclick = ()=> feed.scrollTo({ top: 0, behavior:'smooth' });
+$('jumpPrev').onclick = ()=>{
+  const rows = Array.from(feed.querySelectorAll('.row-msg.user')).reverse();
+  const top = feed.scrollTop;
+  const prev = rows.find((r) => r.offsetTop < top - 40);
+  (prev || rows[rows.length - 1] || { scrollIntoView(){} }).scrollIntoView({ block:'start', behavior:'smooth' });
+};
+
+$('btnMenu').onclick = ()=>{ renderChatList(); $('drawer').classList.add('open'); };
+$('drawerMask').onclick = ()=> $('drawer').classList.remove('open');
+$('drawerNew').onclick = ()=>{ newChat(); $('drawer').classList.remove('open'); };
+$('btnNew').onclick = ()=>{ newChat(); };
+$('btnImg').onclick = ()=>{ $('fileImg').value=''; $('fileImg').click(); };
+$('btnFile').onclick = ()=>{ $('fileDoc').value=''; $('fileDoc').click(); };
+$('fileImg').onchange = async (e)=>{
+  for (const f of e.target.files){
+    if (f.size > 25*1024*1024){ toast('图片太大（>25MB）'); continue; }
+    const compressed = (await compressImage(f)) || (await readAsDataUrl(f));
+    const dims = await imageSize(compressed);
+    let list = [compressed];
+    if (cfg.slice === 'on' && dims && dims.h > dims.w * 1.45){
+      const parts = dims.h > dims.w * 2.2 ? 3 : 2;
+      list = await sliceTallImage(compressed, parts);
+      toast(`长图已切 ${parts} 段发送，小字更容易看清`, 3200);
+    }
+    list.forEach((d, i) => attachments.push({
+      kind:'image',
+      name: f.name + (list.length > 1 ? `（${i + 1}/${list.length} 段）` : ''),
+      dataUrl: d,
+    }));
+  }
+  e.target.value=''; renderRail();
+};
+$('fileDoc').onchange = async (e)=>{
+  for (const f of e.target.files){
+    if (f.size > 30*1024*1024){ toast('文件太大（>30MB）'); continue; }
+    const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+    const isOffice = /\.(docx?|pptx?|xlsx?)$/i.test(f.name);
+    const isImgDoc = /^image\//.test(f.type || '') && false; // 图片走「图片」按钮
+    const textLike = /\.(txt|md|csv|json|log|ya?ml|html?)$/i.test(f.name) || /^text\//.test(f.type || '');
+    // ① 先试服务端解析（PDF/Office 都能读，含图表版面）
+    if (isPdf || isOffice){
+      toast('正在上传解析…', 6000);
+      try{
+        const fileId = await uploadDoc(f, isPdf || /\.pptx?$/i.test(f.name));
+        attachments.push({ kind:'doc', name:f.name, fileId });
+        toast(`已上传，由服务端解析：${f.name}`, 3200);
+        continue;
+      }catch(err){
+        alog('file.upload.err', err.message);
+        if (!isPdf){ toast('上传失败：' + err.message + '（可转 PDF 或截图再发）', 4600); continue; }
+        toast('服务端解析失败，改用本机读取…', 3000);
+      }
+    }
+    if (isPdf){
+      toast('正在解析 PDF…', 4000);
+      try{
+        const r = await extractPdf(f);
+        attachments.push({ kind:'pdf', name:f.name, text:r.text, pages:r.pages });
+        toast(`已读取 ${r.pages} 页（约 ${(r.text.length/1000).toFixed(0)}k 字）`, 3200);
+      }catch(err){ toast('PDF 解析失败：' + err.message, 4000); }
+      continue;
+    }
+    if (textLike){
+      const raw = await f.text();
+      attachments.push({ kind:'text', name:f.name, text: raw.slice(0, 20000) });
+      toast(`已读取文本 ${f.name}（${(raw.length/1000).toFixed(1)}k 字）`, 2600);
+      continue;
+    }
+    // 其余二进制格式（docx/xlsx/pptx…）手机端解不了，别假装发出去了
+    attachments.push({ kind:'file', name:f.name, dataUrl: await readAsDataUrl(f) });
+    toast('这种格式手机端读不了内容，建议转成 PDF 或截图再发', 4200);
+  }
+  e.target.value=''; renderRail();
+};
+
+function cycleWeb(){
+  cfg.web = { auto:'on', on:'off', off:'auto' }[cfg.web] || 'auto';
+  saveCfg(); syncTools();
+  toast({ auto:'联网：自动（需要时查）', on:'联网：总是', off:'联网：关闭' }[cfg.web]);
+}
+function cycleThink(){
+  cfg.think = { auto:'on', on:'off', off:'auto' }[cfg.think] || 'auto';
+  saveCfg(); syncTools();
+  toast({ auto:'思考：自动', on:'思考：总是（' + ({high:'高',max:'最大',low:'低'}[cfg.effort]||cfg.effort) + '）', off:'思考：关闭' }[cfg.think]);
+}
+$('btnWeb').onclick = cycleWeb;
+$('btnThink').onclick = cycleThink;
+$('btnModel').onclick = ()=>{ cfg.model = cfg.model==='deepseek-flash'?'deepseek-v4-pro':'deepseek-flash'; saveCfg(); syncTools(); toast('模型：'+cfg.model); };
+
+function syncTools(){  const webLabel = { auto:'联网·自动', on:'联网·开', off:'联网·关' }[cfg.web];
+  const thinkLabel = { auto:'思考·自动', on:'思考·' + ({high:'高',max:'最大',low:'低'}[cfg.effort]||cfg.effort), off:'思考·关' }[cfg.think];
+  $('btnWeb').textContent = webLabel;
+  $('btnThink').textContent = thinkLabel;
+  $('btnWeb').className = 'tool' + (cfg.web==='auto'?' auto':(cfg.web==='on'?' on':''));
+  $('btnThink').className = 'tool' + (cfg.think==='auto'?' auto':(cfg.think==='on'?' on':''));
+  $('btnModel').textContent = cfg.model === 'deepseek-flash' ? 'flash' : 'v4-pro';
+}
+
+/* 设置 */
+function updateVerLine(){
+  const libs = [window.marked ? 'marked' : '', window.DOMPurify ? 'DOMPurify' : '', window.katex ? 'KaTeX' : ''].filter(Boolean);
+  const memo = pack.files['meta.json'] ? '记忆包已载入' : '记忆包未载入';
+  const el2 = $('verLine');
+  if (el2) el2.textContent = `版本 ${APP_VER} · 渲染库 ${libs.length ? libs.join(' / ') : '未加载'} · ${memo}`;
+}
+function forceUpdate(){
+  (async () => {
+    try{ if ('caches' in window){ const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } }catch{}
+    try{
+      if ('serviceWorker' in navigator){
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    }catch{}
+    location.reload();
+  })();
+}
+function libsOK(){ return !!(window.marked && window.DOMPurify && window.katex && window.renderMathInElement); }
+function whenLibs(timeout = 3000){
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    const tick = () => {
+      if (libsOK() || Date.now() - t0 > timeout) return resolve(libsOK());
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+// 库晚到时把所有已渲染成纯文本的气泡重新排一次
+function rerenderAll(){
+  document.querySelectorAll('.bubble[data-raw]').forEach((b) => {
+    if (b.dataset.raw) renderRich(b, b.dataset.raw);
+  });
+}
+function showRenderBanner(){
+  if (libsOK()) return;
+  const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:70;'
+    + 'background:#fff4e5;border:1px solid #f0c48a;color:#8a4b00;border-radius:12px;padding:10px 12px;font-size:13px;'
+    + 'box-shadow:0 6px 20px #0002';
+  b.textContent = '渲染库没加载（页面是旧缓存）。点这里强制更新 →';
+  b.onclick = forceUpdate;
+  document.body.appendChild(b);
+}
+function syncAsrBtn(){
+  const b = $('asrFixBtn');
+  if (b) b.textContent = '语音纠错：' + (cfg.asrFix === 'on' ? '开' : '关');
+}
+function syncSliceBtn(){
+  const b = $('sliceBtn');
+  if (b) b.textContent = '长图切块：' + (cfg.slice === 'on' ? '开' : '关');
+}
+function fillSettings(){
+  $('cfgKey').value = cfg.key; $('cfgModel').value = cfg.model;
+  $('cfgName').value = cfg.userName || '';
+  $('cfgWeb').value = cfg.web; $('cfgThink').value = cfg.think; $('cfgEffort').value = cfg.effort;
+  $('cfgAutoNote').value = cfg.autonote || 'on';
+  $('cfgTheme').value = cfg.theme; $('cfgBase').value = cfg.base; $('cfgRepo').value = cfg.repo;
+  $('cfgBranch').value = cfg.branch; $('cfgPat').value = cfg.pat; $('cfgPrefix').value = cfg.prefix;
+  $('cfgAsr').value = cfg.asrEngine || 'ds'; $('cfgSfKey').value = cfg.sfKey || '';
+  updateVerLine();
+}
+$('btnSet').onclick = ()=>{ fillSettings(); syncSliceBtn(); syncAsrBtn(); $('sheetSet').classList.add('open'); };
+$('logBtn').onclick = ()=>{
+  $('logOut').textContent = logText() || '（暂无日志）';
+  $('sheetSet').classList.remove('open');
+  $('sheetLog').classList.add('open');
+};
+$('logPush').onclick = async ()=>{
+  try{ const p = await uploadLogs(); toast('日志已上传：' + p, 3200); }
+  catch(e){ toast('上传失败：' + e.message, 3200); }
+};
+$('closeLog').onclick = ()=> $('sheetLog').classList.remove('open');
+$('logClear').onclick = ()=>{ LOGS = []; try{ localStorage.removeItem(LOG_KEY); }catch{} $('logOut').textContent = '（已清空）'; };
+$('logCopy').onclick = async ()=>{
+  try{ await navigator.clipboard.writeText(logText()); toast('已复制日志'); }
+  catch{ toast('复制失败，长按手动选'); }
+};
+$('asrFixBtn').onclick = ()=>{
+  cfg.asrFix = cfg.asrFix === 'on' ? 'off' : 'on';
+  saveCfg(); syncAsrBtn();
+  toast(cfg.asrFix === 'on' ? '语音识别后由 DeepSeek 纠错' : '语音原样输出');
+};
+$('sliceBtn').onclick = ()=>{
+  cfg.slice = cfg.slice === 'on' ? 'off' : 'on';
+  saveCfg(); syncSliceBtn();
+  toast(cfg.slice === 'on' ? '长图会自动切 2–3 段发' : '长图整张发送（不切）');
+};
+$('closeSet').onclick = ()=> $('sheetSet').classList.remove('open');
+$('forceBtn').onclick = forceUpdate;
+$('saveCfg').onclick = async ()=>{
+  cfg.key = $('cfgKey').value.trim();
+  cfg.userName = $('cfgName').value.trim();
+  cfg.model = $('cfgModel').value;
+  cfg.web = $('cfgWeb').value; cfg.think = $('cfgThink').value; cfg.effort = $('cfgEffort').value;
+  cfg.autonote = $('cfgAutoNote').value;
+  cfg.theme = $('cfgTheme').value;
+  cfg.base = $('cfgBase').value.trim() || 'https://api.deepseek.com';
+  cfg.repo = $('cfgRepo').value.trim(); cfg.branch = $('cfgBranch').value.trim() || 'main';
+  cfg.pat = $('cfgPat').value.trim(); cfg.prefix = $('cfgPrefix').value.trim() || 'pack';
+  cfg.asrEngine = $('cfgAsr').value; cfg.sfKey = $('cfgSfKey').value.trim();
+  saveCfg(); document.documentElement.dataset.theme = cfg.theme; syncTools();
+  $('sheetSet').classList.remove('open'); toast('已保存');
+  try{ await pullPack(); toast('记忆包已同步'); }
+  catch(e){ setStatus('warn','同步失败'); toast(e.message, 5000); }
+};
+$('exportCfg').onclick = async ()=>{
+  const s = JSON.stringify(cfg);
+  try{ await navigator.clipboard.writeText(s); toast('配置已复制（含密钥，别乱发）'); }
+  catch{ window.prompt('手动复制这段：', s); }
+};
+$('importCfg').onclick = ()=>{
+  const s = window.prompt('粘贴之前复制的配置：');
+  if (!s) return;
+  try{
+    const j = JSON.parse(s);
+    Object.assign(cfg, j);
+    saveCfg(); fillSettings(); syncTools();
+    document.documentElement.dataset.theme = cfg.theme || 'light';
+    toast('已导入，记得点「保存并同步」');
+  }catch(e){ toast('格式不对'); }
+};
+$('diagBtn').onclick = async ()=>{
+  const out = $('diagOut'); out.style.display='block'; out.textContent='检查中…';
+  const lines = [`repo=${cfg.repo}  branch=${cfg.branch}  prefix=${cfg.prefix}`, `PAT 长度=${cfg.pat.length}`];
+  try{
+    const r = await fetch('https://api.github.com/user', { headers:{ Authorization:'Bearer '+cfg.pat, 'User-Agent':'dsh-memo' } });
+    lines.push('token → HTTP ' + r.status);
+    if (r.ok){ const j = await r.json(); lines.push('登录名=' + j.login); }
+  }catch(e){ lines.push('token 检查失败：' + e.message); }
+  for (const p of [cfg.prefix, `${cfg.prefix}/meta.json`]){
+    try{
+      const r = await fetch(ghUrl(p,'GET'), { headers:{ Authorization:'Bearer '+cfg.pat, Accept:'application/vnd.github+json' } });
+      lines.push(`${p} → HTTP ${r.status}`);
+      if (r.ok){ const j = await r.json(); if (Array.isArray(j)) lines.push('  目录: ' + j.map((x)=>x.name).join(', ')); }
+    }catch(e){ lines.push(`${p} 失败：` + e.message); }
+  }
+  out.textContent = lines.join('\n');
+};
+
+/* 记忆 */
+$('btnMemo').onclick = ()=>{ renderMemo(); $('sheetMemo').classList.add('open'); };
+$('closeMemo').onclick = ()=> $('sheetMemo').classList.remove('open');
+
+/* ---------- 长期记忆：可看可改 ---------- */
+function b64decodeUtf8(s){
+  const bin = atob(String(s || '').replace(/\s/g, ''));
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(arr);
+}
+/* 自动升格：每天一次，把当天笔记里「跨天还成立」的条目挑进长期记忆 */
+async function autoPromoteDurable(){
+  if (!cfg.repo || !cfg.pat || !cfg.key) return;
+  const today = new Date().toISOString().slice(0, 10);
+  if (localStorage.getItem('alan.promote') === today) return;
+  try{
+    const dPath = `${cfg.prefix}/phone/durable.md`;
+    const d = await gh('GET', dPath).catch(() => null);
+    const dur = d && d.content ? b64decodeUtf8(d.content) : '';
+    const nf = await gh('GET', `${cfg.prefix}/phone/${today}.md`).catch(() => null);
+    if (!nf || !nf.content){ return; }
+    localStorage.setItem('alan.promote', today);
+    const notes = b64decodeUtf8(nf.content).split('\n').filter((l) => l.trim()).slice(-50).join('\n');
+    const r = await fetch(cfg.base.replace(/\/$/,'') + '/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + cfg.key },
+      body: JSON.stringify({
+        model:'deepseek-flash', temperature:0, thinking:{ type:'disabled' }, max_tokens:600,
+        messages:[
+          { role:'system', content:'从今天的日记里挑出「跨天仍然成立、以后还会用到」的条目：用户本人的稳定偏好、常用设备/型号、长期习惯、作息与限制、已确定的做法或约定、长期目标。一次性的答案、当天新闻、临时结论不要。已有长期记忆里已覆盖的内容不要重复。只输出 JSON 字符串数组，最多 6 条，每条一句中文，不加日期；没有就输出 []。' },
+          { role:'user', content: `已有长期记忆：\n${dur || '（空）'}\n\n今天的日记：\n${notes}` },
+        ],
+      }),
+    });
+    if (!r.ok){ alog('promote.err', { status: r.status }); return; }
+    const j = await r.json();
+    let txt = (j.choices && j.choices[0] && j.choices[0].message.content || '').trim();
+    txt = txt.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    let arr = [];
+    try{ arr = JSON.parse(txt); }catch{ return; }
+    if (!Array.isArray(arr)) return;
+    const fresh = arr.filter((s) => typeof s === 'string' && s.trim().length > 4)
+      .filter((s) => !dur.includes(s.trim().slice(0, 10)))
+      .slice(0, 6);
+    if (!fresh.length) return;
+    const add = fresh.map((s) => '- ' + today + ' ' + s.replace(/^[-–]\s*/, '').trim()).join('\n');
+    const next = (dur ? dur.replace(/\n*$/, '\n') : '') + add + '\n';
+    const body = { message:'memory: 自动升格长期记忆', content: b64encode(next), branch: cfg.branch };
+    if (d && d.sha) body.sha = d.sha;
+    await gh('PUT', dPath, body);
+    alog('promote.ok', { n: fresh.length });
+  }catch(e){ alog('promote.err', { msg: e.message }); }
+}
+
+async function openDurable(){
+  $('durableText').value = '读取中…';
+  try{
+    const r = await gh('GET', `${cfg.prefix}/phone/durable.md`);
+    $('durableText').value = r && r.content ? b64decodeUtf8(r.content) : '';
+    alog('durable.open', { bytes: (r && r.content ? r.content.length : 0) });
+  }catch(e){
+    $('durableText').value = '';
+    toast('读取失败：' + e.message, 3200);
+  }
+  $('sheetMemo').classList.remove('open');
+  $('sheetDurable').classList.add('open');
+}
+$('btnDurable').onclick = openDurable;
+$('closeDurable').onclick = ()=> $('sheetDurable').classList.remove('open');
+$('durableSave').onclick = async ()=>{
+  const text = $('durableText').value;
+  try{
+    const old = await gh('GET', `${cfg.prefix}/phone/durable.md`).catch(() => null);
+    const body = { message: 'memory: edit durable', content: b64encode(text), branch: cfg.branch };
+    if (old && old.sha) body.sha = old.sha;
+    await gh('PUT', `${cfg.prefix}/phone/durable.md`, body);
+    toast('已保存，下次同步生效');
+    $('sheetDurable').classList.remove('open');
+    alog('durable.save', { chars: text.length });
+  }catch(e){ toast('保存失败：' + e.message, 3600); }
+};
+
+/* DeepSeek 纠错：DeepSeek 没有 ASR 接口，但能当“听写校对员” */
+async function fixAsrText(raw){
+  try{
+    const r = await fetch(cfg.base.replace(/\/$/,'') + '/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + cfg.key },
+      body: JSON.stringify({
+        model: 'deepseek-flash',
+        temperature: 0,
+        thinking: { type: 'disabled' },
+        max_tokens: 400,
+        messages: [
+          { role:'system', content:'你是中文语音转写校对器。只修正错别字、同音词、专业术语与数字单位；不改变说话人的语气和原意，不补充内容，不解释，不加引号。只输出校对后的那一行文字。' },
+          { role:'user', content: raw },
+        ],
+      }),
+    });
+    if (!r.ok) return raw;
+    const j = await r.json();
+    const out = (j.choices?.[0]?.message?.content || '').trim();
+    return out || raw;
+  }catch{ return raw; }
+}
+
+/* SiliconFlow 语音转写：MediaRecorder 录音 → /v1/audio/transcriptions */
+let sfRec = null, sfChunks = [];
+/* 录音 Blob → 16k 单声道 WAV → DeepSeek ASR（或不支持时回退 SiliconFlow） */
+async function blobToWav16k(blob, ctxIn){
+  const ab = await blob.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = ctxIn || new AC();
+  try{ if (ctx.state === 'suspended') await ctx.resume(); }catch{}
+  const audio = await ctx.decodeAudioData(ab.slice(0));
+  const target = 16000;
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * target)), target);
+  const src = off.createBufferSource();
+  src.buffer = audio; src.connect(off.destination); src.start();
+  const rendered = await off.startRendering();
+  try{ ctx.close(); }catch{}
+  const pcm = rendered.getChannelData(0);
+  const buf = new ArrayBuffer(44 + pcm.length * 2);
+  const v = new DataView(buf);
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); ws(8, 'WAVE');
+  ws(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, target, true); v.setUint32(28, target * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  ws(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  let o = 44;
+  for (let i = 0; i < pcm.length; i++){ const s = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true); o += 2; }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+async function transcribeBlob(blob, type, ctxIn){
+  const eng = cfg.asrEngine || 'ds';
+  if (eng === 'ds'){
+    const wav = await blobToWav16k(blob, ctxIn);
+    const fd = new FormData();
+    fd.append('file', wav, 'voice.wav');
+    const r = await fetch(cfg.base.replace(/\/$/, '') + '/v1/tools/asr', {
+      method:'POST', headers:{ Authorization: 'Bearer ' + cfg.key }, body: fd,
+    });
+    if (!r.ok) throw new Error('ASR HTTP ' + r.status + ' ' + (await r.text()).slice(0, 120));
+    const j = await r.json();
+    alog('asr.ds.ok', { ms: j.duration_ms, chars: (j.text || '').length });
+    return (j.text || '').trim();
+  }
+  const fd = new FormData();
+  fd.append('file', blob, 'voice.' + (String(type).includes('mp4') ? 'm4a' : 'webm'));
+  fd.append('model', 'FunAudioLLM/SenseVoiceSmall');
+  const r = await fetch('https://api.siliconflow.cn/v1/audio/transcriptions', {
+    method:'POST', headers:{ Authorization: 'Bearer ' + cfg.sfKey }, body: fd,
+  });
+  if (!r.ok) throw new Error('SF HTTP ' + r.status);
+  const j = await r.json();
+  return (j.text || '').trim();
+}
+
+let asrBusy = false, asrCtx = null;
+async function startSfRec(){
+  if (asrBusy){ toast('上一条还在识别，稍等一下', 2200); return; }
+  let stream = null;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // iOS 必须在用户手势里创建/恢复 AudioContext，否则 onstop 里解码会一直挂住
+    try{
+      if (!asrCtx) asrCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (asrCtx.state === 'suspended') await asrCtx.resume();
+    }catch(err){ alog('asr.ctx.err', err.message); }
+    const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const chunks = [];
+    sfRec = rec; sfChunks = chunks;
+    rec.ondataavailable = (ev)=>{ if (ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop = async ()=>{
+      const usedCtx = asrCtx;
+      try{ stream.getTracks().forEach((t) => t.stop()); }catch{}
+      micSetOn(false);
+      asrBusy = true;
+      const type = rec.mimeType || mime || 'audio/mp4';
+      const blob = new Blob(chunks, { type });
+      alog('asr.stopped', { bytes: blob.size, type });
+      try{
+        if (blob.size < 1500){ toast('录音太短，再来一次', 2000); return; }
+        toast('正在识别…', 1500);
+        const text = await Promise.race([
+          transcribeBlob(blob, type, usedCtx),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('识别超时（20 秒）')), 20000)),
+        ]);
+        alog('asr.ok', { chars: (text || '').length, bytes: blob.size });
+        if (!text){ toast('没听清，再说一次', 2400); return; }
+        const inp = $('input');
+        inp.value = micBase + text;
+        inp.dispatchEvent(new Event('input'));
+        if (cfg.asrFix === 'on' && cfg.key){
+          const fixed = await fixAsrText(inp.value);
+          if (fixed && fixed !== inp.value){ inp.value = fixed; inp.dispatchEvent(new Event('input')); }
+        }
+      }catch(err){
+        toast('识别失败：' + err.message, 3800);
+        alog('asr.err', { msg: err.message });
+      }finally{
+        asrBusy = false;
+      }
+    };
+    rec.start();
+    micSetOn(true);
+    alog('asr.start', { mime });
+    toast('录音中，说完再点一次', 1800);
+  }catch(err){
+    micSetOn(false);
+    if (stream) { try{ stream.getTracks().forEach((t) => t.stop()); }catch{} }
+    toast('麦克风打不开：' + (err.message || err.name), 4000);
+    alog('asr.mic.err', { name: err.name, msg: err.message });
+  }
+}
+
+/* ---------- 语音输入 ---------- */
+/* 只创建一个实例反复复用：iOS 上每点一次 new 一个，第二次 start() 会抛 InvalidStateError */
+let recog = null, recording = false, micBase = '', micLastEnd = 0;
+const MIC_SUPPORTED = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+function micSetOn(on){ recording = on; $('btnMic').classList.toggle('on', on); }
+function micEnsure(){
+  if (recog) return recog;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recog = new SR();
+  recog.lang = 'zh-CN';
+  recog.continuous = false;
+  recog.interimResults = true;
+  recog.onstart = ()=>{ micSetOn(true); };
+  recog.onresult = (e)=>{
+    let t = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript;
+    const inp = $('input');
+    inp.value = (micBase + t).replace(/\s+$/,'');
+    inp.dispatchEvent(new Event('input'));
+  };
+  recog.onerror = (e)=>{
+    micSetOn(false);
+    const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    let msg = { 'not-allowed':'没有麦克风权限：设置 → Safari → 麦克风 打开',
+                'service-not-allowed':'系统没给语音服务权限',
+                'audio-capture':'麦克风被别的 App 占着，先关掉它们',
+                'no-speech':'没听到声音，再说一次',
+                'aborted':'这次被打断了，再点一次' }[e.error] || ('语音出错：' + e.error);
+    if (standalone && (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture')){
+      msg = '主屏幕模式下系统不给语音（' + e.error + '）：改用 Safari 打开同一网址就能听写';
+    }
+    toast(msg, 4800);
+    alog('mic.err', { code: e.error, standalone, ua: navigator.userAgent.slice(0, 60) });
+  };
+  recog.onend = async ()=>{
+    micSetOn(false); micLastEnd = Date.now();
+    if (cfg.asrFix === 'on' && cfg.key){
+      const cur = $('input').value;
+      if (cur.trim() && cur.trim() !== (micBase || '').trim()){
+        const fixed = await fixAsrText(cur);
+        if (fixed && fixed !== cur){
+          $('input').value = fixed;
+          $('input').dispatchEvent(new Event('input'));
+          alog('mic.fix', { from: cur.length, to: fixed.length });
+        }
+      }
+    }
+  };
+  return recog;
+}
+$('btnMic').onclick = ()=>{
+  // 录音 → 上传转写：DeepSeek ASR 优先（iOS 主屏幕模式不再依赖系统听写）
+  const eng = cfg.asrEngine || 'ds';
+  if (eng === 'ds' || (eng === 'sf' && cfg.sfKey)){
+    if (sfRec && sfRec.state === 'recording'){ try{ sfRec.stop(); }catch{} return; }
+    micBase = $('input').value ? $('input').value + ' ' : '';
+    startSfRec();
+    return;
+  }
+  if (!MIC_SUPPORTED()){ toast('这个浏览器不支持语音输入；可以点右下角的「听写」键', 4200); return; }
+  const r = micEnsure();
+  if (recording){ try{ r.stop(); }catch{} return; }
+  micBase = $('input').value ? $('input').value + ' ' : '';
+  // 关键：start() 必须在这次点击的手势里同步调用。
+  // iOS 只认“用户手势时刻”发起的语音会话，放进 setTimeout 就会被系统吊销 → error: aborted
+  try{
+    r.start();
+  }catch(e){
+    // 上一次会话没释放干净：同步 abort 后再试一次（仍在手势里）
+    try{ r.abort(); }catch{}
+    try{ r.start(); }
+    catch(e2){
+      toast('麦克风没启动：' + (e2.message || e2.name), 3600);
+      alog('mic.start.err', { name: e2.name, msg: e2.message });
+    }
+  }
+};
+$('btnMemoPull').onclick = async ()=>{ try{ await pullPack(); toast('已重新拉取'); }catch(e){ toast(e.message, 3000); } };
+
+/* 启动 */
+(async function boot(){
+  // 一次性迁移：旧配置的 asrEngine 是 'sys'（旧默认），改成录音转写路线
+  try{
+    if (!localStorage.getItem('alan.migr.asr')){
+      if (!cfg.asrEngine || cfg.asrEngine === 'sys'){ cfg.asrEngine = 'ds'; saveCfg(); }
+      localStorage.setItem('alan.migr.asr', '1');
+      alog('migr.asr', { engine: cfg.asrEngine });
+    }
+  }catch{}
+  alog('boot', { ver: APP_SHORT, online: navigator.onLine, standalone: !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches), mic: !!(window.SpeechRecognition || window.webkitSpeechRecognition) });
+  // 装在原生壳里时不注册 SW：资源已随 APK 打包，SW 反而会在 APK 升级后继续返回旧页面
+  const isNativeShell = !!(window.dshNative && window.dshNative.isNative && window.dshNative.isNative());
+  if (isNativeShell) alog('boot.native', { ver: window.dshNative.appVersion ? window.dshNative.appVersion() : '' });
+  // 原生壳里录音拿不到音频（WebView 的 getUserMedia 这条路走不通），干脆不给这个按钮
+  if (isNativeShell){
+    const mb = $('btnMic');
+    if (mb) mb.style.display = 'none';
+    const inp0 = $('input');
+    if (inp0) inp0.placeholder = '说点什么…（原生版暂无语音，用文字）';
+  }
+  if (!isNativeShell && 'serviceWorker' in navigator){ navigator.serviceWorker.register('./sw.js').catch(()=>{}); }
+  syncTools(); renderMemo();
+  loadStickers();
+  loadDurable();
+  netBadge();
+  flushQueue();
+  $('verShort').textContent = APP_SHORT;
+  // 等渲染库就绪再铺历史消息：脚本是 defer，可能在首帧之后才可用
+  await whenLibs(2500);
+  const startId = (cfg.lastChatId && chats.some((c) => c.id === cfg.lastChatId)) ? cfg.lastChatId : (chats[0] && chats[0].id);
+  if (startId) openChat(startId); else newChat();
+  rerenderAll();
+  setTimeout(showRenderBanner, 600);
+  if (!cfg.repo || !cfg.pat){ setStatus('', '未配置记忆'); return; }
+  try{ await pullPack(); }catch(e){ alog('pack.err', e.message); setStatus('warn','记忆未同步'); }
+  setTimeout(()=>{ autoPromoteDurable(); }, 4000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# 本机构建产物与密钥，永远不要提交
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.gradle/
+build/
+app/build/
+dist/
+.gradle-dist/
+# 资源不从仓库复制：直接经 assets.srcDirs 指向 ../../app
+app/src/main/assets/
