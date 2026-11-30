@@ -319,7 +319,7 @@
 
 <script>
 'use strict';
-const APP_VER = '2.4 · 2026-11-30 20:05';
+const APP_VER = '2.5 · 2026-11-30 22:40';
 const APP_SHORT = 'v' + APP_VER.split(' ')[0];
 // 固定 key：以后加版本不再清空配置。旧的 v1/v2/v3 key 会自动迁移一次。
 const LS = 'alan.cfg.v1';
@@ -565,7 +565,9 @@ async function normalizeRepo(){
 }
 async function pullPack(){
   await normalizeRepo();
-  const names = ['persona.md','rules.md','style.md','recent.md','digest.md','durable.md','earlier.md','env.md','skills.md','meta.json'];
+  // ⚠️ 这个白名单必须和 tools/memo.mjs 的 buildPack 产出保持同步：
+  // 漏一个就是「仓里有、手机上永远没有」——rules-mobile.md 和 profile.md 就这么漏了两天。
+  const names = ['persona.md','rules-mobile.md','rules.md','style.md','recent.md','digest.md','durable.md','earlier.md','env.md','skills.md','profile.md','meta.json'];
   const files = {}; const status = [];
   for (const n of names){
     let r = null;
@@ -1456,11 +1458,13 @@ async function send(){
     model: cfg.model,
   });
   const userContent = attachments.length ? buildUserContent(text) : (text || '(附件)');
+  // 必须在清空之前快照：否则写进历史的 atts 永远为空，下一轮追问同一张图就没有图了
+  const attSnapshot = attachments.slice();
   attachments = []; renderRail();
   input.value = ''; input.style.height = 'auto';
 
   if (!curId) newChat();
-  draft.push({ role:'user', content: shown, atts: attachments.slice() });
+  draft.push({ role:'user', content: shown, atts: attSnapshot });
   addMessage({ role:'user', content: shown, at: Date.now() });
   persistCurrent();
 
@@ -1532,11 +1536,9 @@ async function send(){
   const tools = [];
   if (cfg.web !== 'off'){
     tools.push({ type: 'deepseek_web_search' });
-    // 客户端能自己执行的那条路：很多账号/模型会忽略上面的内置类型，
-    // 只声明内置工具时模型会以为自己「没有联网工具」，所以必须同时给函数工具
     tools.push(SEARCH_TOOL, FETCH_TOOL);
+    tools.push({ type: 'deepseek_read_url' });
   }
-  tools.push({ type: 'deepseek_read_url' });
   tools.push(JOKE_TOOL, STICKER_TOOL, ...MEM_TOOLS);
   if (!cfg.key) tools.length = 0;
 
@@ -1560,8 +1562,12 @@ async function send(){
         let args = {};
         try{ args = JSON.parse(c.function.arguments || '{}') }catch{}
         let out = '（没有结果）';
+        const webTool = /^(deepseek_web_search|web_search|fetch_url|deepseek_read_url)$/.test(c.function.name);
         try{
-          if ((c.function.name === 'deepseek_web_search' || c.function.name === 'web_search') && args.query){
+          if (webTool && cfg.web === 'off'){
+            out = '（联网已关闭，这次不能搜也不能读网页；需要的话让用户把「联网」打开）';
+            alog('tool.web.blocked', { name: c.function.name });
+          } else if ((c.function.name === 'deepseek_web_search' || c.function.name === 'web_search') && args.query){
             const s = await webSearch(String(args.query));
             out = s.text || '（没有结果）';
             am.web = true; am.sources.push(...s.sources);
@@ -1925,8 +1931,14 @@ $('saveCfg').onclick = async ()=>{
   cfg.asrEngine = $('cfgAsr').value; cfg.sfKey = $('cfgSfKey').value.trim();
   saveCfg(); document.documentElement.dataset.theme = cfg.theme; syncTools();
   $('sheetSet').classList.remove('open'); toast('已保存');
-  try{ await pullPack(); toast('记忆包已同步'); }
-  catch(e){ setStatus('warn','同步失败'); toast(e.message, 5000); }
+  // 只填了 Key、没配数据仓的人不该在保存时被「同步失败」吓一跳
+  if (cfg.repo && cfg.pat){
+    try{ await pullPack(); toast('记忆包已同步'); }
+    catch(e){ setStatus('warn','同步失败'); toast(e.message, 5000); }
+  } else {
+    setStatus('', '未配置记忆');
+    toast('已保存（没填数据仓：现在只有聊天，没有记忆）', 4000);
+  }
 };
 $('exportCfg').onclick = async ()=>{
   const s = JSON.stringify(cfg);
