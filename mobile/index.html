@@ -319,7 +319,7 @@
 
 <script>
 'use strict';
-const APP_VER = '2.2 · 2026-11-30 00:40';
+const APP_VER = '2.3 · 2026-11-30 08:30';
 const APP_SHORT = 'v' + APP_VER.split(' ')[0];
 // 固定 key：以后加版本不再清空配置。旧的 v1/v2/v3 key 会自动迁移一次。
 const LS = 'alan.cfg.v1';
@@ -419,12 +419,19 @@ function alog(tag, msg){
 }
 function logText(){ return LOGS.join('\n'); }
 // 把日志推到数据仓库，电脑端直接读（iOS 上不好导文件）
+// 三套客户端（安卓壳 / iOS 网页版 / 普通浏览器）的日志分开存，互不覆盖、也不会撞名
+function platformTag(){
+  try{ if (window.dshNative && window.dshNative.isNative && window.dshNative.isNative()) return 'android'; }catch{}
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) return 'ios';
+  return 'web';
+}
 async function uploadLogs(){
   if (!cfg.repo || !cfg.pat) throw new Error('没配置 GitHub');
   const d = new Date();
   const stamp = d.toISOString().replace(/[:.]/g, '-').slice(0, 16);
-  const path = `${cfg.prefix}/phone/logs/${stamp}.md`;
-  const head = `# 小蓝日志 ${d.toISOString()}\n\n- 版本: ${APP_VER}\n- 在线: ${navigator.onLine}\n- UA: ${navigator.userAgent}\n\n\`\`\`\n${logText()}\n\`\`\`\n`;
+  const plat = platformTag();
+  const path = `${cfg.prefix}/phone/logs/${plat}-${stamp}.md`;
+  const head = `# 小蓝日志 ${d.toISOString()}\n\n- 平台: ${plat}\n- 版本: ${APP_VER}\n- 在线: ${navigator.onLine}\n- UA: ${navigator.userAgent}\n\n\`\`\`\n${logText()}\n\`\`\`\n`;
   await gh('PUT', path, { message: `log: ${stamp}`, content: b64encode(head), branch: cfg.branch });
   return path;
 }
@@ -961,14 +968,27 @@ function sliceTallImage(dataUrl, parts){
 }
 
 /* ---------- 联网 ---------- */async function webSearch(q){
-  const res = await fetch(cfg.base.replace(/\/$/,'') + '/v1/tools/search', {
-    method:'POST',
-    headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + cfg.key },
-    body: JSON.stringify({ query: q.slice(0,120), count: 5, need_content: false }),
-  });
-  if (!res.ok) throw new Error('搜索失败 ' + res.status);
+  const url = cfg.base.replace(/\/$/,'') + '/v1/tools/search';
+  const t0 = Date.now();
+  let res;
+  try{
+    res = await fetch(url, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + cfg.key },
+      body: JSON.stringify({ query: q.slice(0,120), count: 5, need_content: false }),
+    });
+  }catch(e){
+    alog('search.net.err', { url, msg: e.message, ms: Date.now()-t0 });
+    throw new Error('连不上搜索接口：' + e.message);
+  }
+  if (!res.ok){
+    const body = await res.text().catch(() => '');
+    alog('search.http.err', { url, status: res.status, body: body.slice(0, 300), ms: Date.now()-t0 });
+    throw new Error(`搜索失败 HTTP ${res.status}` + (body ? ' · ' + body.slice(0, 120) : ''));
+  }
   const j = await res.json();
   const results = j.results || [];
+  alog('search.ok', { url, n: results.length, ms: Date.now()-t0 });
   if (!results.length) return { text:'', sources:[] };
   const text = results.map((r,i)=>`[${i+1}] ${r.title}\n${r.url}\n${r.summary || r.snippet || ''}`).join('\n\n');
   return { text, sources: results.map((r)=>({ title:r.title, url:r.url })) };
@@ -1236,7 +1256,7 @@ function systemPrompt(){
   L.push('# 取舍顺序\n准确性 > 有用 > 简洁 > 分寸。几条要求打架时按这个顺序决定；宁可多说一句把话说准，也不要为了短而缩水。');
   L.push('# 默认动作（是策略，不是禁令）\n1. 信息不足但能猜：先给最可能的答案，末尾用一句问清（“你说的是不是《痴迷》那部？”），不要反过来先要澄清。\n2. 需要查：当场查完再答，不要以“我去查一下”结尾却不给结果。\n3. 不确定：照常回答，附一句“这条把握不大”，不要因此拒答或只给提问。\n4. 用户只发一两个字：默认是对你上一条的延伸，不要自己换方向；除非他明确说要换。\n5. 已给出且有来源的结论，用户没提新事实时保持不变；要改口就说明依据变了。\n6. 作品、人物、日期、价格、规格这类事实密度高的内容，先联网核对再报，别凭记忆报数字。');
   L.push('# 说话\n短句、轻快，偶尔括号吐槽；玩笑放开头中间结尾都行，不必挤在最后；闲聊别上小标题和表格。用户烦躁、累、情绪低落时先共情、少玩梗。');
-  L.push('# 手上有什么\n- 联网和读链接由服务端自动完成，不用你调搜索工具；引用来源标 [编号]。\n- tell_joke 讲笑话；send_sticker 发表情（轻松场合，一条最多一张）。\n- memory_search 查旧事与环境：它扫整个记忆包（含 rules.md 全文的场景条款、earlier.md 里 7 天前的细节、profile.md 画像、env.md 插件清单）以及手机自己写的笔记。问你以前怎么说过、我们约定过什么、上次做到哪、交付纪律是什么，都先搜再答。\n- memory_write 记当天结论；memory_note 记跨天仍成立的长期事实（偏好、设备、习惯、约定、长期目标）。\n- 已经在你眼前的：recent=电脑端最近做的；digest=更早的摘要；durable=长期事实；persona/rules-mobile/style=人格与手机版规矩。');
+  L.push('# 手上有什么\n- 联网查资料：调 deepseek_web_search（提问前先想清楚搜什么，一次一条好查询）；读某个具体链接调 deepseek_read_url。查到之后引用来源标 [编号]，别把「我去查一下」当结论。\n- tell_joke 讲笑话；send_sticker 发表情（轻松场合，一条最多一张）。\n- memory_search 查旧事与环境：它扫整个记忆包（含 rules.md 全文的场景条款、earlier.md 里 7 天前的细节、profile.md 画像、env.md 插件清单）以及手机自己写的笔记。问你以前怎么说过、我们约定过什么、上次做到哪、交付纪律是什么，都先搜再答。\n- memory_write 记当天结论；memory_note 记跨天仍成立的长期事实（偏好、设备、习惯、约定、长期目标）。\n- 已经在你眼前的：recent=电脑端最近做的；digest=更早的摘要；durable=长期事实；persona/rules-mobile/style=人格与手机版规矩。');
   L.push('# 格式与输入\n数学用 $...$ 或 $$...$$，不要用反引号包公式。带【pN】的是 PDF 页码，引用时标出来。图片可能被切成 2–3 段：先列出你看到的所有小问，看不清就说“这段看不清，请补拍”，不要凭印象补全。');
   // ── 资料层：用户自己的东西，按原样注入 ──
   if (f['persona.md']) L.push('# 人格设定（文中「阿蓝」就是你，手机上叫小蓝）\n' + f['persona.md'].replace(/阿蓝/g, '小蓝'));
@@ -1499,7 +1519,7 @@ async function send(){
         messages.splice(1, 0, { role:'system', content: `参考资料（刚刚联网检索）：\n\n${s.text}` });
         am.web = true; am.sources.push(...s.sources);
       }
-    }catch(e){ toast('联网失败：' + e.message, 2600); }
+    }catch(e){ toast('联网失败：' + e.message, 4000); alog('web.pre.err', { msg: e.message }); }
     setStatus('ok','记忆已同步');
   }
 
@@ -1531,11 +1551,11 @@ async function send(){
         try{ args = JSON.parse(c.function.arguments || '{}') }catch{}
         let out = '（没有结果）';
         try{
-          if (c.function.name === 'web_search' && args.query){
+          if ((c.function.name === 'deepseek_web_search' || c.function.name === 'web_search') && args.query){
             const s = await webSearch(String(args.query));
             out = s.text || '（没有结果）';
             am.web = true; am.sources.push(...s.sources);
-          } else if (c.function.name === 'fetch_url' && args.url){
+          } else if ((c.function.name === 'deepseek_read_url' || c.function.name === 'fetch_url') && args.url){
             out = await fetchPage(String(args.url));
             am.web = true;
             am.sources.push({ title: String(args.url), url: String(args.url) });
@@ -1558,7 +1578,12 @@ async function send(){
             try{ await pushDurableSafe(String(args.text || '')); out = '已写入长期记忆'; }
             catch(e){ out = '写入失败：' + e.message; }
           }
-        }catch(e){ out = '工具失败：' + e.message; }
+        }catch(e){ out = '工具失败：' + e.message; alog('tool.err', { name: c.function.name, msg: e.message }); }
+        // 兜底也要说清是哪个工具没接住，别让模型以为「搜了但没结果」
+        if (out === '（没有结果）' && !/^(web_search|deepseek_web_search|fetch_url|deepseek_read_url|tell_joke|send_sticker|memory_)/.test(c.function.name)){
+          out = `（客户端不认识这个工具：${c.function.name}）`;
+          alog('tool.unknown', { name: c.function.name, args: c.function.arguments });
+        }
         messages.push({ role:'tool', tool_call_id: c.id, content: out });
       }
       if (round === 2){
@@ -1905,6 +1930,20 @@ $('diagBtn').onclick = async ()=>{
       if (r.ok){ const j = await r.json(); if (Array.isArray(j)) lines.push('  目录: ' + j.map((x)=>x.name).join(', ')); }
     }catch(e){ lines.push(`${p} 失败：` + e.message); }
   }
+  // 模型端点：这一条能把「没网」和「没 key / 地址错」区分开
+  try{
+    const t0 = Date.now();
+    const r = await fetch(cfg.base.replace(/\/$/, '') + '/models', { headers:{ Authorization:'Bearer ' + cfg.key } });
+    lines.push(`模型端点 → HTTP ${r.status}  ${Date.now()-t0}ms`);
+  }catch(e){ lines.push('模型端点失败：' + e.name + ' · ' + e.message); }
+  // 搜索端点：这才是「联网开关开着但查不到东西」的真凶所在地
+  try{
+    const t0 = Date.now();
+    const s = await webSearch('DeepSeek');
+    lines.push(`搜索端点 → OK ${Date.now()-t0}ms · ${s.sources.length} 条结果`);
+  }catch(e){ lines.push('搜索端点失败：' + e.message); }
+  lines.unshift(`平台=${platformTag()}  在线=${navigator.onLine}`);
+  try{ alog('diag', { lines }); }catch{}
   out.textContent = lines.join('\n');
 };
 
