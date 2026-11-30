@@ -319,7 +319,7 @@
 
 <script>
 'use strict';
-const APP_VER = '2.6 · 2026-11-30 23:10';
+const APP_VER = '2.7 · 2026-12-01 01:05';
 const APP_SHORT = 'v' + APP_VER.split(' ')[0];
 // 固定 key：以后加版本不再清空配置。旧的 v1/v2/v3 key 会自动迁移一次。
 const LS = 'alan.cfg.v1';
@@ -1105,45 +1105,125 @@ function pickSticker(mood){
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-// 按月档案检索：本地没有就按需去仓库拉一份，拉过就缓存
-async function memoryArchive(month, query){
+// 指定月份查档案（可指定第几片）；不指定就按索引把该月各片依次搜一遍
+async function memoryArchive(month, query, part){
   const m = String(month || '').slice(0, 7);
   if (!/^\d{4}-\d{2}$/.test(m)) throw new Error('月份格式应为 YYYY-MM，例如 2026-10');
-  const key = `archive-${m}.md`;
-  let body = pack.files[key];
-  if (!body){
-    if (!cfg.repo || !cfg.pat) throw new Error('没配置数据仓，取不到历史档案');
-    const r = await gh('GET', `${cfg.prefix}/${key}`);
-    if (!r || !r.content) throw new Error(`没有 ${m} 的档案`);
-    body = b64decodeUtf8(r.content);
-    pack.files[key] = body;
-  }
-  const rows = String(body).split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- '));
   const terms = String(query || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-  if (!terms.length) return rows.slice(0, 20).join('\n');
-  const hits = rows
+  const months = parseArchiveIndex();
+  const meta = months.find((x) => x.month === m);
+  let files = meta && meta.files.length ? meta.files : [`archive-${m}.md`];
+  const p = Number(part || 0);
+  if (p > 0) files = files.filter((f) => f === `archive-${m}-${p}.md` || (p === 1 && f === `archive-${m}.md`));
+  const out = [];
+  for (const f of files.slice(0, 3)){
+    const body = await fetchArchiveFile(f);
+    if (!body) continue;
+    if (!terms.length){
+      const rows = String(body).split(/\r?\n/).filter((l) => l.trim().startsWith('- ')).slice(0, 20);
+      out.push(`【${f}】\n${rows.join('\n')}`);
+      continue;
+    }
+    const lines = scoreLines(body, terms, 6);
+    if (lines.length) out.push(`【${f}】\n${lines.join('\n')}`);
+  }
+  alog('archive.month', { month: m, part: p, files: files.length, blocks: out.length });
+  return out.length ? out.join('\n\n') : `（${m} 的档案里没有匹配「${query}」，该月共 ${meta ? meta.count : 0} 条）`;
+}
+
+// ── 档案检索：先读索引挑片，再按需拉 1~2 片（跨月/跨片不掉）──
+function parseArchiveIndex(){
+  const raw = pack.files['archive-index.md'] || '';
+  const months = [];
+  let cur = null;
+  for (const line of raw.split(/\r?\n/)){
+    const m = line.match(/^- (\d{4}-\d{2}) · (\d+) 条 · (\d+) 片 · 主题：(.*)$/);
+    if (m){ cur = { month: m[1], count: +m[2], shards: +m[3], themes: m[4], files: [] }; months.push(cur); continue; }
+    const s = line.match(/^\s+(\S.*)$/);
+    if (cur && s){
+      cur.files = s[1].split('|').map((x) => x.trim().split(/\s+/)[0]).filter((x) => x.endsWith('.md'));
+    }
+  }
+  return months;
+}
+
+async function fetchArchiveFile(name){
+  if (pack.files[name]) return pack.files[name];
+  if (!cfg.repo || !cfg.pat) return null;
+  const r = await gh('GET', `${cfg.prefix}/${name}`).catch(() => null);
+  if (!r || !r.content) return null;
+  const body = b64decodeUtf8(r.content);
+  pack.files[name] = body;      // 缓存：同一次会话不重复拉
+  return body;
+}
+
+function scoreLines(body, terms, limit){
+  const rows = String(body).split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- '));
+  return rows
     .map((line) => ({ line, score: terms.filter((t) => line.toLowerCase().includes(t)).length }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 10);
-  alog('archive.search', { month: m, terms: terms.length, hits: hits.length, rows: rows.length });
-  return hits.length
-    ? hits.map((x) => x.line.slice(0, 220)).join('\n')
-    : `（${m} 的档案里没有匹配「${query}」的条目，这个月共 ${rows.length} 条）`;
+    .slice(0, limit)
+    .map((x) => x.line);
+}
+
+async function searchArchives(q, maxShards){
+  const terms = String(q || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!terms.length) return '';
+  const months = parseArchiveIndex();
+  if (!months.length) return '';
+  // 主题命中优先，其次取更近的月份
+  const ranked = months
+    .map((m) => ({ m, score: terms.filter((t) => (m.themes || '').toLowerCase().includes(t)).length }))
+    .sort((a, b) => (b.score - a.score) || b.m.month.localeCompare(a.m.month));
+  const picks = [];
+  for (const c of ranked){
+    for (const f of c.m.files){
+      if (picks.length >= maxShards) break;
+      picks.push(f);
+    }
+    if (picks.length >= maxShards) break;
+  }
+  const out = [];
+  for (const f of picks){
+    const body = await fetchArchiveFile(f);
+    if (!body) continue;
+    const lines = scoreLines(body, terms, 4);
+    if (lines.length) out.push(`【${f}】\n${lines.join('\n')}`);
+  }
+  alog('archive.search', { q: terms.length, shards: picks.length, hitBlocks: out.length });
+  return out.join('\n\n');
+}
+
+// 统一入口：本地 pack + 历史档案 + 手机笔记，一次全查
+async function memorySearchUnified(q){
+  const local = memorySearch(q);
+  const localLines = (local.match(/^\[/gm) || []).length;
+  const parts = [local];
+  try{
+    const arc = await searchArchives(q, localLines >= 3 ? 1 : 2);
+    if (arc) parts.push(`【历史档案命中】\n${arc}`);
+  }catch(e){ alog('archive.search.err', e.message); }
+  try{
+    const remote = await memorySearchRemote(q);
+    if (remote) parts.push(`【仓库历史命中】\n${remote}`);
+  }catch(e){ alog('mem.remote.err', e.message); }
+  return parts.filter(Boolean).join('\n\n');
 }
 
 const MEM_TOOLS = [
-  { type:'function', function:{ name:'memory_search', description:'查记忆：用户画像、规则、近期日志摘要、长期事实。用户问“我以前怎么说的/我们约定过什么/上次做到哪”时调用。',
+  { type:'function', function:{ name:'memory_search', description:'查记忆（统一入口）：本地记忆包 + 历史档案（按月分片，会自动挑片）+ 手机笔记。问“我以前怎么说的/我们约定过什么/上次做到哪/更早发生过什么”时调用。',
     parameters:{ type:'object', properties:{ query:{ type:'string', description:'关键词或一句话' } }, required:['query'], additionalProperties:false } } },
   { type:'function', function:{ name:'memory_write', description:'把本轮值得留的一句结论写进当天手机笔记（会和电脑同步）。只写结论，不要写过程。',
     parameters:{ type:'object', properties:{ text:{ type:'string' } }, required:['text'], additionalProperties:false } } },
   { type:'function', function:{ name:'memory_note', description:'记一条长期事实/偏好/约定（跨会话一直有效）。用户说“记住/以后都/每次”，或透露长期偏好、设备、习惯时用。',
     parameters:{ type:'object', properties:{ text:{ type:'string' } }, required:['text'], additionalProperties:false } } },
   // 很久以前的事没进提示词，只做成按月档案；先看 archive-index.md 的月份，再按需取一份
-  { type:'function', function:{ name:'memory_archive', description:'查更早的历史（按月档案，不在提示词里）。问几个月前的事、或者 memory_search 说没找到时调用。先用 archive-index.md 里的月份（YYYY-MM），再带上关键词。',
+  { type:'function', function:{ name:'memory_archive', description:'查更早的历史（按月分片档案，不在提示词里）。问几个月前的事、或 memory_search 说明没找到时调用。月份看 archive-index.md；query 给关键词。',
     parameters:{ type:'object', properties:{
       month:{ type:'string', description:'月份，形如 2026-10' },
       query:{ type:'string', description:'关键词，留空则只列该月前 20 条' },
+      part:{ type:'string', description:'可选，第几片（从 1 开始）；不确定就别填' },
     }, required:['month'], additionalProperties:false } } },
 ];
 
@@ -1617,13 +1697,10 @@ async function send(){
             if (s){ am.sticker = s; out = `已发一张表情：${s.name}（${s.emotion}）`; }
             else out = '（表情库未加载）';
           } else if (c.function.name === 'memory_search'){
-            out = memorySearch(String(args.query || ''));
-            try{
-              const remote = await memorySearchRemote(String(args.query || ''));
-              if (remote) out += '\n\n【仓库历史命中】\n' + remote;
-            }catch(e){ alog('mem.remote.err', e.message); }
+            // 统一入口：本地 pack + 历史档案 + 手机笔记，一次全查（不用模型自己逐月猜）
+            out = await memorySearchUnified(String(args.query || ''));
           } else if (c.function.name === 'memory_archive'){
-            out = await memoryArchive(String(args.month || ''), String(args.query || ''));
+            out = await memoryArchive(String(args.month || ''), String(args.query || ''), Number(args.part || 0));
           } else if (c.function.name === 'memory_write'){
             try{ await pushNoteSafe('📌 ' + String(args.text || '')); out = '已记到今日手机笔记，下次同步到电脑'; }
             catch(e){ out = '写入失败：' + e.message; }

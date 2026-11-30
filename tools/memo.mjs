@@ -13,6 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -277,8 +278,31 @@ function persona(cfg) {
   ].join('\n')
 }
 
-// ── 全量档案：把「很久以前」的日志按月切块，供手机按需检索（不进提示词）──
-// 提示词只装得下最近的；但「记得我所有事」靠的是能查到，不是每轮都读。
+// ── 全量档案：按月切块 → 再按需分片（超了就续片，绝不丢弃）──
+// 提示词只装得下最近的；「记得我所有事」靠的是能查到，不是每轮都读。
+const SHARD_MAX_ITEMS = 300
+const SHARD_MAX_CHARS = 50000
+const ENTRY_MAX_CHARS = 600
+// 人工主题词表：用来给每片打「主题」标签，让手机能一次选对片，而不是逐月猜
+const THEME_TERMS = [
+  '影之刃', 'UE4SS', 'BepInEx', 'mod', '期末', '复习', '试卷', '模拟卷', '答案键',
+  '邮件', '日报', 'Outlook', 'Canvas', 'polyu', 'AAE2004', 'AAE2003', 'AAE1003',
+  'AP10006', 'ENG2001', 'AMA2111', 'dsh-memo', 'PWA', 'APK', 'Android', 'WebView',
+  '风扇', 'Desk HUD', '蓝牙', '耳机', 'TWS', '球拍', '相机', '尼康', '记忆', '插件',
+  'DeepSeek', 'GitHub', 'Steam', '雅思', '成绩', '论文', '报告', '截图', '语音',
+]
+
+function themesOf(lines) {
+  const score = new Map()
+  for (const l of lines) {
+    for (const t of THEME_TERMS) {
+      const n = l.split(t).length - 1
+      if (n) score.set(t, (score.get(t) || 0) + n)
+    }
+  }
+  return [...score.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x[0])
+}
+
 function workspaceDirs(cfg) {
   const list = Array.isArray(cfg.workspaces) && cfg.workspaces.length ? cfg.workspaces : [cfg.workspace]
   return list.filter(Boolean).map((w) => path.join(dshHome(), 'memory', 'workspaces', w))
@@ -296,7 +320,7 @@ function cleanLine(s) {
 
 function archiveFiles(cfg) {
   const byMonth = new Map()
-  const add = (day, text) => {
+  const add = (day, ws, text) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return
     const month = day.slice(0, 7)
     if (!byMonth.has(month)) byMonth.set(month, [])
@@ -306,20 +330,25 @@ function archiveFiles(cfg) {
       if (!t.startsWith('- ')) continue
       const body = cleanLine(t)
       if (body.length < 12 || /来自手机/.test(body)) continue
-      arr.push({ day, text: body.length > 180 ? body.slice(0, 180) + '…' : body })
+      arr.push({
+        day,
+        ws: ws.replace(/^--/, '').replace(/--$/, ''),
+        text: body.length > ENTRY_MAX_CHARS ? body.slice(0, ENTRY_MAX_CHARS) + '…' : body,
+      })
     }
   }
   const dirs = workspaceDirs(cfg)
   for (const dir of dirs) {
     if (!fs.existsSync(dir)) continue
+    const ws = path.basename(dir)
     for (const f of fs.readdirSync(dir)) {
-      if (/^\d{4}-\d{2}-\d{2}\.md$/.test(f)) add(f.slice(0, 10), readIf(path.join(dir, f)))
+      if (/^\d{4}-\d{2}-\d{2}\.md$/.test(f)) add(f.slice(0, 10), ws, readIf(path.join(dir, f)))
     }
     const arc = path.join(dir, 'archive')
     if (fs.existsSync(arc)) {
       for (const f of fs.readdirSync(arc)) {
         const m = f.match(/^(\d{4}-\d{2}-\d{2})\.md$/)
-        if (m) add(m[1], readIf(path.join(arc, f)))
+        if (m) add(m[1], ws, readIf(path.join(arc, f)))
       }
     }
   }
@@ -329,22 +358,39 @@ function archiveFiles(cfg) {
     const rows = byMonth.get(month)
     if (!rows.length) continue
     const seen = new Set()
-    const lines = []
-    let cap = 0
+    const uniq = []
     for (const r of rows.slice().sort((a, b) => b.day.localeCompare(a.day))) {
       const key = r.day + r.text.slice(0, 40)
       if (seen.has(key)) continue
       seen.add(key)
-      const line = `- ${r.day.slice(5)} · ${r.text}`
-      if (cap + line.length > 150000) break
-      lines.push(line)
-      cap += line.length
+      uniq.push(r)
     }
-    if (!lines.length) continue
-    files[`archive-${month}.md`] = `# 历史档案 ${month}（${lines.length} 条）\n\n${lines.join('\n')}\n`
-    idx.push(`- ${month} · ${lines.length} 条 · 文件 pack/archive-${month}.md`)
+    // 分片：撞上限不是停，是续一片
+    const shards = []
+    let cur = []
+    let chars = 0
+    for (const r of uniq) {
+      const line = `- ${r.day.slice(5)} · ${r.text}`
+      if (cur.length >= SHARD_MAX_ITEMS || chars + line.length > SHARD_MAX_CHARS) {
+        shards.push(cur); cur = []; chars = 0
+      }
+      cur.push(line); chars += line.length + 1
+    }
+    if (cur.length) shards.push(cur)
+    const nameOf = (i) => (shards.length > 1 ? `archive-${month}-${i + 1}.md` : `archive-${month}.md`)
+    let totalKept = 0
+    const shardDesc = []
+    shards.forEach((lines, i) => {
+      const name = nameOf(i)
+      files[name] = `# 历史档案 ${month}${shards.length > 1 ? ` 第 ${i + 1}/${shards.length} 片` : ''}（${lines.length} 条）\n\n${lines.join('\n')}\n`
+      totalKept += lines.length
+      shardDesc.push(`${name} ${lines.length}条`)
+    })
+    const themes = themesOf(shards.flat())
+    idx.push(`- ${month} · ${totalKept} 条 · ${shards.length} 片 · 主题：${themes.join('、') || '（无）'}`)
+    idx.push(`  ${shardDesc.join(' | ')}`)
   }
-  const index = `# 历史档案索引（${dirs.length} 个工作区，${idx.length} 个月）\n\n这些文件不进提示词；要查很久以前的事，用 memory_archive 按月份取一份检索。\n\n${idx.join('\n') || '- （无）'}\n`
+  const index = `# 历史档案索引（${dirs.length} 个工作区，${idx.filter((l) => l.startsWith('- ')).length} 个月）\n\n不进提示词。问旧事先用 memory_search（会自动查档案）；也可 memory_archive(month, query) 指定月份。\n\n${idx.join('\n') || '- （无）'}\n`
   return { index, files }
 }
 
@@ -528,14 +574,34 @@ async function pullPhoneNotes(cfg) {
   return n
 }
 
+// 只推真正变了的文件：档案长大后，每小时全量重传会越来越慢（SOL 押的先崩点）
+const HASH_PATH = path.join(HERE, '.push-hashes.json')
+function loadHashes() {
+  try { return JSON.parse(fs.readFileSync(HASH_PATH, 'utf8')) } catch { return {} }
+}
+function saveHashes(h) {
+  try { fs.writeFileSync(HASH_PATH, JSON.stringify(h, null, 2), 'utf8') } catch {}
+}
+
 async function pushPack(cfg) {
   const out = path.join(ROOT, cfg.outDir)
   const files = fs.readdirSync(out).filter((f) => /\.(md|json)$/.test(f))
+  const prev = loadHashes()
+  const next = {}
+  let pushed = 0
+  let skipped = 0
   for (const f of files) {
     const body = fs.readFileSync(path.join(out, f), 'utf8')
-    await pushFile(cfg, `${cfg.packPrefix}/${f}`, body, `memo: update ${f}`)
+    const target = `${cfg.packPrefix}/${f}`
+    const h = crypto.createHash('sha256').update(body, 'utf8').digest('hex')
+    next[target] = h
+    if (prev[target] === h) { skipped++; continue }
+    await pushFile(cfg, target, body, `memo: update ${f}`)
+    pushed++
     console.log(`[push] ${f}`)
   }
+  saveHashes(next)
+  if (skipped) console.log(`[push] 跳过未变 ${skipped} 个，实际推送 ${pushed} 个`)
 }
 
 // ── 入口 ──────────────────────────────────────────────────

@@ -24,3 +24,5 @@ pack-out/
 .DS_Store
 Thumbs.db
 *.log
+
+tools/.push-hashes.json
