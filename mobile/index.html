@@ -319,7 +319,7 @@
 
 <script>
 'use strict';
-const APP_VER = '2.3 · 2026-11-30 08:30';
+const APP_VER = '2.4 · 2026-11-30 20:05';
 const APP_SHORT = 'v' + APP_VER.split(' ')[0];
 // 固定 key：以后加版本不再清空配置。旧的 v1/v2/v3 key 会自动迁移一次。
 const LS = 'alan.cfg.v1';
@@ -1516,8 +1516,13 @@ async function send(){
     try{
       const s = await webSearch(text);
       if (s.text){
-        messages.splice(1, 0, { role:'system', content: `参考资料（刚刚联网检索）：\n\n${s.text}` });
+        // 关键：不要插「第二条 system」——多数模型只认第一条 system，第二条会被静默忽略，
+        // 表现就是模型坚称「我没有联网工具」而下方却显示了来源。
+        messages[0] = { role:'system', content: messages[0].content + `\n\n# 参考资料（刚联网检索到，可直接引用，标 [编号]）\n\n${s.text}` };
         am.web = true; am.sources.push(...s.sources);
+        alog('web.pre.ok', { n: s.sources.length });
+      } else {
+        alog('web.pre.empty', { q: text.slice(0, 40) });
       }
     }catch(e){ toast('联网失败：' + e.message, 4000); alog('web.pre.err', { msg: e.message }); }
     setStatus('ok','记忆已同步');
@@ -1525,7 +1530,12 @@ async function send(){
 
   // 服务端内置工具（搜索/读链接由 DeepSeek 自己执行，不用客户端回传结果）
   const tools = [];
-  if (cfg.web !== 'off') tools.push({ type: 'deepseek_web_search' });
+  if (cfg.web !== 'off'){
+    tools.push({ type: 'deepseek_web_search' });
+    // 客户端能自己执行的那条路：很多账号/模型会忽略上面的内置类型，
+    // 只声明内置工具时模型会以为自己「没有联网工具」，所以必须同时给函数工具
+    tools.push(SEARCH_TOOL, FETCH_TOOL);
+  }
   tools.push({ type: 'deepseek_read_url' });
   tools.push(JOKE_TOOL, STICKER_TOOL, ...MEM_TOOLS);
   if (!cfg.key) tools.length = 0;
@@ -1704,17 +1714,30 @@ $('btnMenu').onclick = ()=>{ renderChatList(); $('drawer').classList.add('open')
 $('drawerMask').onclick = ()=> $('drawer').classList.remove('open');
 $('drawerNew').onclick = ()=>{ newChat(); $('drawer').classList.remove('open'); };
 $('btnNew').onclick = ()=>{ newChat(); };
-$('btnImg').onclick = ()=>{ $('fileImg').value=''; $('fileImg').click(); };
+$('btnImg').onclick = ()=>{ alog('img.open', {}); $('fileImg').value=''; $('fileImg').click(); };
 $('btnFile').onclick = ()=>{ $('fileDoc').value=''; $('fileDoc').click(); };
 $('fileImg').onchange = async (e)=>{
-  for (const f of e.target.files){
+  const picked = e.target.files || [];
+  alog('img.pick', { n: picked.length, sizes: Array.from(picked).map((f) => f.size).slice(0, 5) });
+  if (!picked.length){ toast('没选到图片（选择器返回空）', 3500); return; }
+  for (const f of picked){
     if (f.size > 25*1024*1024){ toast('图片太大（>25MB）'); continue; }
-    const compressed = (await compressImage(f)) || (await readAsDataUrl(f));
-    const dims = await imageSize(compressed);
-    let list = [compressed];
+    let compressed = null, raw = null;
+    try{ compressed = await compressImage(f); }catch(err){ alog('img.compress.err', { msg: err.message }); }
+    if (!compressed){
+      try{ raw = await readAsDataUrl(f); }catch(err){ alog('img.read.err', { msg: err.message, size: f.size, type: f.type }); }
+    }
+    const dataUrl = compressed || raw;
+    if (!dataUrl){
+      alog('img.fail', { name: f.name, size: f.size, type: f.type });
+      toast('这张图读不出来（' + (f.type || '未知类型') + '）', 4000);
+      continue;
+    }
+    const dims = await imageSize(dataUrl);
+    let list = [dataUrl];
     if (cfg.slice === 'on' && dims && dims.h > dims.w * 1.45){
       const parts = dims.h > dims.w * 2.2 ? 3 : 2;
-      list = await sliceTallImage(compressed, parts);
+      list = await sliceTallImage(dataUrl, parts);
       toast(`长图已切 ${parts} 段发送，小字更容易看清`, 3200);
     }
     list.forEach((d, i) => attachments.push({
@@ -1722,8 +1745,14 @@ $('fileImg').onchange = async (e)=>{
       name: f.name + (list.length > 1 ? `（${i + 1}/${list.length} 段）` : ''),
       dataUrl: d,
     }));
+    alog('img.attached', { name: f.name, kb: Math.round((dataUrl.length * 0.75) / 1024) });
   }
   e.target.value=''; renderRail();
+};
+// 原生壳在文件选择器返回后回调这里，用来判断「选择器到底有没有把文件交回来」
+window.__pick = (n) => {
+  alog('pick.result', { n });
+  if (n <= 0) toast('选择器没把文件交回来（' + n + '）', 4000);
 };
 $('fileDoc').onchange = async (e)=>{
   for (const f of e.target.files){

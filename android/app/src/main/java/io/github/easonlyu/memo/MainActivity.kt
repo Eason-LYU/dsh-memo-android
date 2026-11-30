@@ -132,6 +132,7 @@ class MainActivity : AppCompatActivity() {
                             params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE,
                         )
                     }
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 return try {
                     @Suppress("DEPRECATION")
                     startActivityForResult(intent, REQ_FILE)
@@ -168,6 +169,7 @@ class MainActivity : AppCompatActivity() {
             val cb = fileCallback ?: return
             fileCallback = null
             if (resultCode != RESULT_OK || data == null) {
+                notifyPick(-1)          // 用户取消 / 没数据
                 cb.onReceiveValue(null)
                 return
             }
@@ -180,11 +182,17 @@ class MainActivity : AppCompatActivity() {
                 data.data != null -> arrayOf(data.data!!)
                 else -> null
             }
+            notifyPick(uris?.size ?: 0)  // 让页面知道选择器到底交回来几个文件
             cb.onReceiveValue(uris)
             return
         }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    /** 把文件选择器的结果回报给页面，用于区分「选择器没打开/被取消」和「页面没收到」 */
+    private fun notifyPick(count: Int) {
+        webView.evaluateJavascript("try{window.__pick&&window.__pick($count)}catch(e){}", null)
     }
 
     override fun onRequestPermissionsResult(
