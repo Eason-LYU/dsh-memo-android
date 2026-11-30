@@ -18,7 +18,7 @@ function readToken() {
   return ''
 }
 const token = readToken()
-if (!token) { console.error('没有找到 token：请把 PAT 粘进仓库根目录的 token.txt，或设环境变量 MEMO_GH_TOKEN'); process.exit(1) }
+if (!token) { console.error('没有找到 token：请把 token 粘进 E:\\dsworkplace\\dsh-memo\\token.txt 后保存'); process.exit(1) }
 
 const API = 'https://api.github.com'
 const H = {

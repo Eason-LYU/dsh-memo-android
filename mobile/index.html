@@ -319,7 +319,7 @@
 
 <script>
 'use strict';
-const APP_VER = '2.5 · 2026-11-30 22:40';
+const APP_VER = '2.6 · 2026-11-30 23:10';
 const APP_SHORT = 'v' + APP_VER.split(' ')[0];
 // 固定 key：以后加版本不再清空配置。旧的 v1/v2/v3 key 会自动迁移一次。
 const LS = 'alan.cfg.v1';
@@ -567,7 +567,7 @@ async function pullPack(){
   await normalizeRepo();
   // ⚠️ 这个白名单必须和 tools/memo.mjs 的 buildPack 产出保持同步：
   // 漏一个就是「仓里有、手机上永远没有」——rules-mobile.md 和 profile.md 就这么漏了两天。
-  const names = ['persona.md','rules-mobile.md','rules.md','style.md','recent.md','digest.md','durable.md','earlier.md','env.md','skills.md','profile.md','meta.json'];
+  const names = ['persona.md','rules-mobile.md','rules.md','style.md','recent.md','digest.md','durable.md','earlier.md','env.md','skills.md','profile.md','archive-index.md','meta.json'];
   const files = {}; const status = [];
   for (const n of names){
     let r = null;
@@ -1105,6 +1105,33 @@ function pickSticker(mood){
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+// 按月档案检索：本地没有就按需去仓库拉一份，拉过就缓存
+async function memoryArchive(month, query){
+  const m = String(month || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(m)) throw new Error('月份格式应为 YYYY-MM，例如 2026-10');
+  const key = `archive-${m}.md`;
+  let body = pack.files[key];
+  if (!body){
+    if (!cfg.repo || !cfg.pat) throw new Error('没配置数据仓，取不到历史档案');
+    const r = await gh('GET', `${cfg.prefix}/${key}`);
+    if (!r || !r.content) throw new Error(`没有 ${m} 的档案`);
+    body = b64decodeUtf8(r.content);
+    pack.files[key] = body;
+  }
+  const rows = String(body).split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- '));
+  const terms = String(query || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!terms.length) return rows.slice(0, 20).join('\n');
+  const hits = rows
+    .map((line) => ({ line, score: terms.filter((t) => line.toLowerCase().includes(t)).length }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10);
+  alog('archive.search', { month: m, terms: terms.length, hits: hits.length, rows: rows.length });
+  return hits.length
+    ? hits.map((x) => x.line.slice(0, 220)).join('\n')
+    : `（${m} 的档案里没有匹配「${query}」的条目，这个月共 ${rows.length} 条）`;
+}
+
 const MEM_TOOLS = [
   { type:'function', function:{ name:'memory_search', description:'查记忆：用户画像、规则、近期日志摘要、长期事实。用户问“我以前怎么说的/我们约定过什么/上次做到哪”时调用。',
     parameters:{ type:'object', properties:{ query:{ type:'string', description:'关键词或一句话' } }, required:['query'], additionalProperties:false } } },
@@ -1112,6 +1139,12 @@ const MEM_TOOLS = [
     parameters:{ type:'object', properties:{ text:{ type:'string' } }, required:['text'], additionalProperties:false } } },
   { type:'function', function:{ name:'memory_note', description:'记一条长期事实/偏好/约定（跨会话一直有效）。用户说“记住/以后都/每次”，或透露长期偏好、设备、习惯时用。',
     parameters:{ type:'object', properties:{ text:{ type:'string' } }, required:['text'], additionalProperties:false } } },
+  // 很久以前的事没进提示词，只做成按月档案；先看 archive-index.md 的月份，再按需取一份
+  { type:'function', function:{ name:'memory_archive', description:'查更早的历史（按月档案，不在提示词里）。问几个月前的事、或者 memory_search 说没找到时调用。先用 archive-index.md 里的月份（YYYY-MM），再带上关键词。',
+    parameters:{ type:'object', properties:{
+      month:{ type:'string', description:'月份，形如 2026-10' },
+      query:{ type:'string', description:'关键词，留空则只列该月前 20 条' },
+    }, required:['month'], additionalProperties:false } } },
 ];
 
 let DURABLE = '';
@@ -1271,6 +1304,8 @@ function systemPrompt(){
   if (f['durable.md']) L.push('# 长期事实（手机端记下的）\n' + f['durable.md']);
   if (f['skills.md']) L.push('# 已固化的技能\n' + f['skills.md']);
   if (f['env.md']) L.push('# 本机环境（电脑端插件清单，问到时直接引用）\n' + f['env.md']);
+  // 只放索引（很小），让模型知道有哪些月份的档案可查；档案本身体积大，按需拉
+  if (f['archive-index.md']) L.push('# 更早的历史档案（按月的，不在这里，用 memory_archive 查）\n' + f['archive-index.md']);
   // earlier.md（7 天前日志，索引+细节，约 2 万字符）与 profile.md（画像）不进提示词：
   // 两者都在记忆包里，memory_search 会扫到，按需取用即可
   L.push('你在手机上，看不到电脑文件、也不能执行任务；需要动手时让用户回电脑继续。');
@@ -1587,6 +1622,8 @@ async function send(){
               const remote = await memorySearchRemote(String(args.query || ''));
               if (remote) out += '\n\n【仓库历史命中】\n' + remote;
             }catch(e){ alog('mem.remote.err', e.message); }
+          } else if (c.function.name === 'memory_archive'){
+            out = await memoryArchive(String(args.month || ''), String(args.query || ''));
           } else if (c.function.name === 'memory_write'){
             try{ await pushNoteSafe('📌 ' + String(args.text || '')); out = '已记到今日手机笔记，下次同步到电脑'; }
             catch(e){ out = '写入失败：' + e.message; }

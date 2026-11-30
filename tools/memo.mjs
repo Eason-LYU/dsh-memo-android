@@ -23,7 +23,7 @@ const STATE_PATH = path.join(HERE, '.memo-state.json')
 const DEFAULTS = {
   repo: '',                 // 例如 "Eason-LYU/dsh-memo-data"
   branch: 'main',
-  workspace: '',            // 必填：~/.dsh/memory/workspaces/ 下的目录名，形如 --C--Users-you--
+  workspace: '--E--dsworkplace--',
   outDir: 'pack-out',
   packPrefix: 'pack',
   apiBase: 'https://api.github.com',
@@ -277,6 +277,77 @@ function persona(cfg) {
   ].join('\n')
 }
 
+// ── 全量档案：把「很久以前」的日志按月切块，供手机按需检索（不进提示词）──
+// 提示词只装得下最近的；但「记得我所有事」靠的是能查到，不是每轮都读。
+function workspaceDirs(cfg) {
+  const list = Array.isArray(cfg.workspaces) && cfg.workspaces.length ? cfg.workspaces : [cfg.workspace]
+  return list.filter(Boolean).map((w) => path.join(dshHome(), 'memory', 'workspaces', w))
+}
+
+function cleanLine(s) {
+  return String(s || '')
+    .replace(/^\s*-\s*/, '')
+    .replace(/^\d{1,2}:\d{2}\s*/, '')
+    .replace(/\[kind:[a-z]+\]\s*/gi, '')
+    .replace(/\*\*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function archiveFiles(cfg) {
+  const byMonth = new Map()
+  const add = (day, text) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return
+    const month = day.slice(0, 7)
+    if (!byMonth.has(month)) byMonth.set(month, [])
+    const arr = byMonth.get(month)
+    for (const raw of String(text).split(/\r?\n/)) {
+      const t = raw.trim()
+      if (!t.startsWith('- ')) continue
+      const body = cleanLine(t)
+      if (body.length < 12 || /来自手机/.test(body)) continue
+      arr.push({ day, text: body.length > 180 ? body.slice(0, 180) + '…' : body })
+    }
+  }
+  const dirs = workspaceDirs(cfg)
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue
+    for (const f of fs.readdirSync(dir)) {
+      if (/^\d{4}-\d{2}-\d{2}\.md$/.test(f)) add(f.slice(0, 10), readIf(path.join(dir, f)))
+    }
+    const arc = path.join(dir, 'archive')
+    if (fs.existsSync(arc)) {
+      for (const f of fs.readdirSync(arc)) {
+        const m = f.match(/^(\d{4}-\d{2}-\d{2})\.md$/)
+        if (m) add(m[1], readIf(path.join(arc, f)))
+      }
+    }
+  }
+  const files = {}
+  const idx = []
+  for (const month of [...byMonth.keys()].sort()) {
+    const rows = byMonth.get(month)
+    if (!rows.length) continue
+    const seen = new Set()
+    const lines = []
+    let cap = 0
+    for (const r of rows.slice().sort((a, b) => b.day.localeCompare(a.day))) {
+      const key = r.day + r.text.slice(0, 40)
+      if (seen.has(key)) continue
+      seen.add(key)
+      const line = `- ${r.day.slice(5)} · ${r.text}`
+      if (cap + line.length > 150000) break
+      lines.push(line)
+      cap += line.length
+    }
+    if (!lines.length) continue
+    files[`archive-${month}.md`] = `# 历史档案 ${month}（${lines.length} 条）\n\n${lines.join('\n')}\n`
+    idx.push(`- ${month} · ${lines.length} 条 · 文件 pack/archive-${month}.md`)
+  }
+  const index = `# 历史档案索引（${dirs.length} 个工作区，${idx.length} 个月）\n\n这些文件不进提示词；要查很久以前的事，用 memory_archive 按月份取一份检索。\n\n${idx.join('\n') || '- （无）'}\n`
+  return { index, files }
+}
+
 // ── 生成记忆包 ────────────────────────────────────────────
 
 function buildPack(cfg) {
@@ -312,6 +383,11 @@ function buildPack(cfg) {
   )
 
   files['env.md'] = clamp(buildEnv(cfg), 8000)
+
+  // 全量档案（按月）：不进提示词，手机按需拉取检索
+  const arc = archiveFiles(cfg)
+  files['archive-index.md'] = clamp(arc.index, 6000)
+  for (const [name, body] of Object.entries(arc.files)) files[name] = body
 
   files['meta.json'] = JSON.stringify(
     { generatedAt: new Date().toISOString(), workspace: cfg.workspace, version: 1 },
