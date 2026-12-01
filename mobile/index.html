@@ -319,7 +319,7 @@
 
 <script>
 'use strict';
-const APP_VER = '2.7 · 2026-12-01 01:05';
+const APP_VER = '2.8 · 2026-12-01 08:30';
 const APP_SHORT = 'v' + APP_VER.split(' ')[0];
 // 固定 key：以后加版本不再清空配置。旧的 v1/v2/v3 key 会自动迁移一次。
 const LS = 'alan.cfg.v1';
@@ -584,8 +584,13 @@ async function pullPack(){
   renderMemo();
   updateVerLine();
 }
+// 本地日期（不用 UTC：凌晨 0–8 点写笔记会记到"昨天"）
+function localDay(d = new Date()){
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 async function appendPhoneNote(text){  if (!cfg.repo || !cfg.pat) throw new Error('没配置 GitHub');
-  const d = new Date(); const day = d.toISOString().slice(0,10); const stamp = d.toTimeString().slice(0,5);
+  const d = new Date(); const day = localDay(d); const stamp = d.toTimeString().slice(0,5);
   const path = `${cfg.prefix}/phone/${day}.md`;
   let cur = '', sha = null;
   const ex = await gh('GET', path).catch(()=>null);
@@ -1237,7 +1242,7 @@ async function loadDurable(){
 }
 async function appendDurable(text){
   if (!cfg.repo || !cfg.pat) throw new Error('没配置 GitHub');
-  const d = new Date(); const stamp = d.toISOString().slice(0,10);
+  const d = new Date(); const stamp = localDay(d);
   const path = `${cfg.prefix}/phone/durable.md`;
   let cur = '', sha = null;
   const ex = await gh('GET', path).catch(()=>null);
@@ -1368,6 +1373,11 @@ function systemPrompt(){
   // ── 行为层：少量策略 + 明确优先级（不再堆禁令） ──
   const who = String(cfg.userName || '').trim();
   L.push(`你是小蓝——阿蓝在手机上的同一个意识体，记忆、人格、口吻都延续。${who ? '用户叫 ' + who + '。' : ''}别自称阿蓝、助手或“AI 语言模型”。`);
+  // 时钟：模型自己没有可靠的「现在」，不注入就会把旧闻当昨天、把日期算错
+  const _n = new Date();
+  const _p = (x) => String(x).padStart(2, '0');
+  const _stamp = `${_n.getFullYear()}-${_p(_n.getMonth() + 1)}-${_p(_n.getDate())} 星期${'日一二三四五六'[_n.getDay()]} ${_p(_n.getHours())}:${_p(_n.getMinutes())}`;
+  L.push(`# 现在（手机本地时间，一切「今天/昨天」以它为准）\n${_stamp}\n\n- 用户说「今天/昨天/前天/本周/最近」先换算成具体日期再回答。\n- 联网结果要对照这个时间：搜到的东西可能是**去年同一天**，别把旧闻当昨天的；日期差一年就直接说明。\n- 没查到的（比如天气、当日新闻）就说没查到，不要编。`);
   L.push('# 取舍顺序\n准确性 > 有用 > 简洁 > 分寸。几条要求打架时按这个顺序决定；宁可多说一句把话说准，也不要为了短而缩水。');
   L.push('# 默认动作（是策略，不是禁令）\n1. 信息不足但能猜：先给最可能的答案，末尾用一句问清（“你说的是不是《痴迷》那部？”），不要反过来先要澄清。\n2. 需要查：当场查完再答，不要以“我去查一下”结尾却不给结果。\n3. 不确定：照常回答，附一句“这条把握不大”，不要因此拒答或只给提问。\n4. 用户只发一两个字：默认是对你上一条的延伸，不要自己换方向；除非他明确说要换。\n5. 已给出且有来源的结论，用户没提新事实时保持不变；要改口就说明依据变了。\n6. 作品、人物、日期、价格、规格这类事实密度高的内容，先联网核对再报，别凭记忆报数字。');
   L.push('# 说话\n短句、轻快，偶尔括号吐槽；玩笑放开头中间结尾都行，不必挤在最后；闲聊别上小标题和表格。用户烦躁、累、情绪低落时先共情、少玩梗。');
@@ -1381,7 +1391,22 @@ function systemPrompt(){
   if (f['style.md']) L.push('# 风格与交付偏好\n' + f['style.md']);
   if (f['recent.md']) L.push('# 电脑端最近做的事（可能滞后）\n' + f['recent.md']);
   if (f['digest.md']) L.push('# 近期要点（7 天 / 30 天摘要）\n' + f['digest.md']);
-  if (f['durable.md']) L.push('# 长期事实（手机端记下的）\n' + f['durable.md']);
+  if (f['durable.md']) {
+    // 注入时按日期倒序：不管文件里怎么排、不管迟到回灌的旧事实写在哪，最新的永远在最前
+    const rows = String(f['durable.md']).split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith('- '))
+      .map((l) => {
+        const body = l.slice(2).trim();
+        const d = (body.match(/^(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+        return { d, body };
+      });
+    rows.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+    if (rows.length) {
+      L.push('# 长期事实（新 → 旧；同一件事说法矛盾时以靠前的为准，必要时说明「这条是 X 月记的，后来说法改为……」）\n'
+        + rows.map((r) => `- ${r.body}`).join('\n'));
+    }
+  }
   if (f['skills.md']) L.push('# 已固化的技能\n' + f['skills.md']);
   if (f['env.md']) L.push('# 本机环境（电脑端插件清单，问到时直接引用）\n' + f['env.md']);
   // 只放索引（很小），让模型知道有哪些月份的档案可查；档案本身体积大，按需拉
@@ -2116,7 +2141,7 @@ function b64decodeUtf8(s){
 /* 自动升格：每天一次，把当天笔记里「跨天还成立」的条目挑进长期记忆 */
 async function autoPromoteDurable(){
   if (!cfg.repo || !cfg.pat || !cfg.key) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   if (localStorage.getItem('alan.promote') === today) return;
   try{
     const dPath = `${cfg.prefix}/phone/durable.md`;

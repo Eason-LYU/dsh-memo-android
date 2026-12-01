@@ -21,9 +21,9 @@ android {
         minSdk = 26          // Android 8.0
         targetSdk = 34
         // Android 版独立版本线（网页版 iOS PWA 冻结在 1.65，不再同步）
-        // 与 mobile/index.html 的 APP_VER 同步：2.7 -> versionCode 207
-        versionCode = 207
-        versionName = "2.7"
+        // 与 mobile/index.html 的 APP_VER 同步：2.8 -> versionCode 208
+        versionCode = 208
+        versionName = "2.8"
     }
 
     buildFeatures {
